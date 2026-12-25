@@ -1,813 +1,123 @@
 /**
- * Abilities System for Primal Hunt
- * Defines all abilities for Hunters and Monsters
- */
-
-const AbilityType = {
-    DAMAGE: 'damage',
-    HEAL: 'heal',
-    BUFF: 'buff',
-    DEBUFF: 'debuff',
-    UTILITY: 'utility',
-    TRAP: 'trap',
-    AREA: 'area',
-    PROJECTILE: 'projectile'
-};
-
-/**
- * Base Ability class
+ * Every ability in the game. Damage, cooldown and duration follow the balance
+ * overhaul; ranges are tuned for the third-person camera (20 units = 1 m).
+ *
+ * target:  'aim'    fires where the crosshair points
+ *          'ground' picks a spot on the ground within range (hold to preview)
+ *          'ally'   auto-picks the best friendly target
+ *          'self'   needs no target
  */
 class Ability {
-    constructor(config) {
-        this.id = config.id;
-        this.name = config.name;
-        this.description = config.description;
-        this.icon = config.icon;
-        this.type = config.type;
-        this.cooldown = config.cooldown || 5;
-        this.currentCooldown = 0;
-        this.range = config.range || 100;
-        this.damage = config.damage || 0;
-        this.duration = config.duration || 0;
-        this.cost = config.cost || 0; // Energy/stamina cost
+    constructor(def) {
+        Object.assign(this, def);
         this.level = 1;
-        this.maxLevel = config.maxLevel || 3;
-        this.effect = config.effect || null;
+        this.maxLevel = 3;
+        this.current = 0;
     }
-
-    canUse(user) {
-        return this.currentCooldown <= 0 && user.energy >= this.cost;
-    }
-
-    use(user, target, game) {
-        if (!this.canUse(user)) return false;
-
-        this.currentCooldown = this.cooldown;
-        user.energy -= this.cost;
-
-        if (this.effect) {
-            this.effect(user, target, game, this);
-        }
-
-        Audio.play('ability');
+    get power() { return this.damage * (1 + (this.level - 1) * 0.25); }
+    get reach() { return (this.range || 0) * (1 + (this.level - 1) * 0.12); }
+    get time() { return (this.duration || 0) * (1 + (this.level - 1) * 0.18); }
+    get fullCooldown() { return this.cooldown * Math.pow(0.88, this.level - 1); }
+    get ready() { return this.current <= 0; }
+    upgrade() {
+        if (this.level >= this.maxLevel) return false;
+        this.level++;
         return true;
     }
-
-    update(dt) {
-        if (this.currentCooldown > 0) {
-            this.currentCooldown -= dt;
-        }
-    }
-
-    upgrade() {
-        if (this.level < this.maxLevel) {
-            this.level++;
-            this.damage *= 1.25;
-            this.cooldown *= 0.85;
-            if (this.duration > 0) this.duration *= 1.15;
-            if (this.range > 0) this.range *= 1.1;
-            return true;
-        }
-        return false;
-    }
-
-    getScaledDamage() {
-        return Math.floor(this.damage * (1 + (this.level - 1) * 0.2));
-    }
 }
 
-/**
- * Hunter Abilities Database
- */
+const gun = (over) => (game, user, aim, a) => game.shoot(user, aim, { damage: a.power, kind: 'bullet', speed: 2600, range: a.reach, ...over });
+
 const HunterAbilities = {
-    // Assault Class Abilities
     assault: {
-        primary: new Ability({
-            id: 'assault_rifle',
-            name: 'Assault Rifle',
-            description: 'Rapid fire assault rifle dealing consistent damage',
-            icon: '🔫',
-            type: AbilityType.PROJECTILE,
-            cooldown: 0.25,
-            damage: 5,
-            range: 400,
-            effect: (user, target, game, ability) => {
-                game.createProjectile(user, target, {
-                    speed: 800,
-                    damage: ability.getScaledDamage(),
-                    color: '#ffff00',
-                    size: 4
-                });
-            }
-        }),
-        secondary: new Ability({
-            id: 'grenade',
-            name: 'Frag Grenade',
-            description: 'Explosive grenade dealing area damage',
-            icon: '💥',
-            type: AbilityType.AREA,
-            cooldown: 10,
-            damage: 25,
-            range: 300,
-            effect: (user, target, game, ability) => {
-                game.createExplosion(target.x, target.y, {
-                    radius: 80,
-                    damage: ability.getScaledDamage(),
-                    color: '#ff6600'
-                });
-            }
-        }),
-        ability1: new Ability({
-            id: 'damage_boost',
-            name: 'Adrenaline Rush',
-            description: 'Increase damage output for 5 seconds',
-            icon: '⚡',
-            type: AbilityType.BUFF,
-            cooldown: 25,
-            duration: 5,
-            effect: (user, target, game, ability) => {
-                user.addBuff({
-                    id: 'damage_boost',
-                    name: 'Adrenaline',
-                    duration: ability.duration,
-                    damageMultiplier: 1.3,
-                    color: '#ff0000'
-                });
-            }
-        }),
-        ability2: new Ability({
-            id: 'rocket',
-            name: 'Rocket Launcher',
-            description: 'Fire a devastating rocket',
-            icon: '🚀',
-            type: AbilityType.PROJECTILE,
-            cooldown: 18,
-            damage: 45,
-            range: 500,
-            effect: (user, target, game, ability) => {
-                game.createProjectile(user, target, {
-                    speed: 400,
-                    damage: ability.getScaledDamage(),
-                    color: '#ff4400',
-                    size: 10,
-                    explosive: true,
-                    explosionRadius: 60
-                });
-            }
-        })
+        primary: { id: 'assault_rifle', name: 'Assault Rifle', short: 'Rifle', description: 'Steady automatic fire.', target: 'aim', cooldown: 0.25, damage: 5, range: 1500, cast: gun({ color: 0xffc46b, spread: 0.012 }) },
+        secondary: { id: 'grenade', name: 'Frag Grenade', short: 'Grenade', description: 'Lobbed explosive with a wide blast.', target: 'ground', cooldown: 10, damage: 25, range: 620, radius: 130,
+            cast: (g, u, t, a) => g.lob(u, t, { kind: 'grenade', damage: a.power, blast: a.radius, color: 0xffa040 }) },
+        ability1: { id: 'damage_boost', name: 'Adrenaline Rush', short: 'Rush', description: '+30% damage and +15% speed for 5 seconds.', target: 'self', cooldown: 25, duration: 5,
+            cast: (g, u, t, a) => { u.addBuff({ id: 'damage_boost', name: 'Adrenaline', duration: a.time, damage: 1.3, speed: 1.15, color: 0xff5533 }); g.fx('buff', { ent: u, color: 0xff5533 }); } },
+        ability2: { id: 'rocket', name: 'Rocket Launcher', short: 'Rocket', description: 'Heavy rocket with splash damage.', target: 'aim', cooldown: 18, damage: 45, range: 2000,
+            cast: (g, u, t, a) => g.shoot(u, t, { kind: 'rocket', damage: a.power, blast: 120, speed: 1000, range: a.reach, r: 8, color: 0xff7a30 }) }
     },
-
-    // Trapper Class Abilities
     trapper: {
-        primary: new Ability({
-            id: 'smg',
-            name: 'SMG',
-            description: 'Fast-firing submachine gun',
-            icon: '🔫',
-            type: AbilityType.PROJECTILE,
-            cooldown: 0.18,
-            damage: 3,
-            range: 300,
-            effect: (user, target, game, ability) => {
-                game.createProjectile(user, target, {
-                    speed: 700,
-                    damage: ability.getScaledDamage(),
-                    color: '#00ff00',
-                    size: 3
-                });
-            }
-        }),
-        secondary: new Ability({
-            id: 'harpoon',
-            name: 'Harpoon',
-            description: 'Slows the monster significantly',
-            icon: '🎣',
-            type: AbilityType.DEBUFF,
-            cooldown: 14,
-            damage: 8,
-            duration: 2.5,
-            range: 350,
-            effect: (user, target, game, ability) => {
-                game.createProjectile(user, target, {
-                    speed: 600,
-                    damage: ability.getScaledDamage(),
-                    color: '#00ffff',
-                    size: 6,
-                    onHit: (hitTarget) => {
-                        hitTarget.addDebuff({
-                            id: 'slowed',
-                            name: 'Harpooned',
-                            duration: ability.duration,
-                            speedMultiplier: 0.6,
-                            color: '#00ffff'
-                        });
-                    }
-                });
-            }
-        }),
-        ability1: new Ability({
-            id: 'trap',
-            name: 'Bear Trap',
-            description: 'Place a trap that immobilizes the monster',
-            icon: '🪤',
-            type: AbilityType.TRAP,
-            cooldown: 20,
-            damage: 12,
-            duration: 1.5,
-            effect: (user, target, game, ability) => {
-                game.createTrap(target.x, target.y, {
-                    radius: 40,
-                    damage: ability.getScaledDamage(),
-                    duration: ability.duration,
-                    type: 'immobilize',
-                    color: '#888888'
-                });
-            }
-        }),
-        ability2: new Ability({
-            id: 'dome',
-            name: 'Mobile Arena',
-            description: 'Create a dome that prevents the monster from escaping',
-            icon: '🔮',
-            type: AbilityType.UTILITY,
-            cooldown: 75,
-            duration: 12,
-            effect: (user, target, game, ability) => {
-                game.createDome(user.x, user.y, {
-                    radius: 250,
-                    duration: ability.duration,
-                    color: 'rgba(0, 200, 255, 0.3)'
-                });
-            }
-        })
+        primary: { id: 'smg', name: 'SMG', short: 'SMG', description: 'Very fast fire, best up close.', target: 'aim', cooldown: 0.18, damage: 3, range: 1100, cast: gun({ color: 0x9dff70, spread: 0.022 }) },
+        secondary: { id: 'harpoon', name: 'Harpoon', short: 'Harpoon', description: 'Slows the monster by 40%.', target: 'aim', cooldown: 14, damage: 8, duration: 2.5, range: 1100,
+            cast: (g, u, t, a) => g.shoot(u, t, { kind: 'harpoon', damage: a.power, speed: 1700, range: a.reach, r: 10, color: 0x59f2ff, onHit: e => e.addBuff({ id: 'slowed', name: 'Harpooned', duration: a.time, speed: 0.6, bad: true, color: 0x59f2ff }) }) },
+        ability1: { id: 'trap', name: 'Bear Trap', short: 'Trap', description: 'Holds the monster in place for a moment.', target: 'ground', cooldown: 20, damage: 12, duration: 1.5, range: 420, radius: 50,
+            cast: (g, u, t, a) => g.placeTrap(u, t, a) },
+        ability2: { id: 'dome', name: 'Mobile Arena', short: 'Arena', description: 'Energy dome that locks everyone inside together.', target: 'self', cooldown: 75, duration: 12, radius: 430,
+            cast: (g, u, t, a) => g.deployDome(u, a) }
     },
-
-    // Medic Class Abilities
     medic: {
-        primary: new Ability({
-            id: 'pistol',
-            name: 'Pistol',
-            description: 'Accurate semi-automatic pistol',
-            icon: '🔫',
-            type: AbilityType.PROJECTILE,
-            cooldown: 0.45,
-            damage: 6,
-            range: 350,
-            effect: (user, target, game, ability) => {
-                game.createProjectile(user, target, {
-                    speed: 600,
-                    damage: ability.getScaledDamage(),
-                    color: '#ffffff',
-                    size: 4
-                });
-            }
-        }),
-        secondary: new Ability({
-            id: 'heal_burst',
-            name: 'Heal Burst',
-            description: 'Heal all nearby allies',
-            icon: '💚',
-            type: AbilityType.HEAL,
-            cooldown: 18,
-            damage: -30, // Negative = healing
-            range: 150,
-            effect: (user, target, game, ability) => {
-                const healAmount = Math.abs(ability.getScaledDamage());
-                game.healAlliesInRange(user, ability.range, healAmount);
-                game.createHealEffect(user.x, user.y, ability.range);
-                Audio.play('heal');
-            }
-        }),
-        ability1: new Ability({
-            id: 'heal_beam',
-            name: 'Healing Beam',
-            description: 'Continuous healing beam to target ally',
-            icon: '💉',
-            type: AbilityType.HEAL,
-            cooldown: 0.6,
-            damage: -4,
-            range: 200,
-            effect: (user, target, game, ability) => {
-                if (target && target.team === user.team) {
-                    target.heal(Math.abs(ability.getScaledDamage()));
-                    game.createBeam(user, target, '#00ff00');
-                }
-            }
-        }),
-        ability2: new Ability({
-            id: 'revive',
-            name: 'Revive',
-            description: 'Revive a downed teammate',
-            icon: '❤️‍🔥',
-            type: AbilityType.UTILITY,
-            cooldown: 40,
-            range: 100,
-            effect: (user, target, game, ability) => {
-                const downed = game.getDownedAllyInRange(user, ability.range);
-                if (downed) {
-                    downed.revive();
-                    game.createHealEffect(downed.x, downed.y, 50);
-                }
-            }
-        })
+        primary: { id: 'pistol', name: 'Marksman Pistol', short: 'Pistol', description: 'Accurate at any distance.', target: 'aim', cooldown: 0.45, damage: 6, range: 1900, cast: gun({ color: 0xbfe6ff, spread: 0.002 }) },
+        secondary: { id: 'heal_burst', name: 'Heal Burst', short: 'Burst', description: 'Heals you and everyone nearby.', target: 'self', cooldown: 18, damage: 30, range: 340,
+            cast: (g, u, t, a) => g.healBurst(u, a) },
+        ability1: { id: 'heal_beam', name: 'Healing Beam', short: 'Heal', description: 'Mends the most wounded ally in reach.', target: 'ally', cooldown: 0.6, damage: 4, range: 620,
+            cast: (g, u, t, a) => { g.heal(t.ent, a.power * 1.5, u); g.fx('beam', { from: u, to: t.ent, color: 0x55ff9a }); } },
+        ability2: { id: 'revive', name: 'Rapid Revive', short: 'Revive', description: 'Instantly brings back a downed ally in reach.', target: 'self', cooldown: 40, range: 420,
+            cast: (g, u, t, a) => g.rapidRevive(u, a) }
     },
-
-    // Support Class Abilities
     support: {
-        primary: new Ability({
-            id: 'shotgun',
-            name: 'Shotgun',
-            description: 'Powerful close-range shotgun',
-            icon: '🔫',
-            type: AbilityType.PROJECTILE,
-            cooldown: 0.9,
-            damage: 20,
-            range: 200,
-            effect: (user, target, game, ability) => {
-                // Shotgun fires multiple pellets
-                for (let i = 0; i < 5; i++) {
-                    const spread = (Math.random() - 0.5) * 0.3;
-                    game.createProjectile(user, target, {
-                        speed: 500,
-                        damage: Math.floor(ability.getScaledDamage() / 5),
-                        color: '#ffaa00',
-                        size: 3,
-                        spread: spread
-                    });
-                }
-            }
-        }),
-        secondary: new Ability({
-            id: 'shield',
-            name: 'Shield Projector',
-            description: 'Project a shield on an ally',
-            icon: '🛡️',
-            type: AbilityType.BUFF,
-            cooldown: 15,
-            duration: 3,
-            range: 200,
-            effect: (user, target, game, ability) => {
-                if (target && target.team === user.team) {
-                    target.addBuff({
-                        id: 'shielded',
-                        name: 'Shielded',
-                        duration: ability.duration,
-                        shield: 40,
-                        color: '#00aaff'
-                    });
-                    game.createShieldEffect(target);
-                }
-            }
-        }),
-        ability1: new Ability({
-            id: 'cloak',
-            name: 'Cloaking Field',
-            description: 'Make all nearby allies invisible briefly',
-            icon: '👻',
-            type: AbilityType.UTILITY,
-            cooldown: 40,
-            duration: 4,
-            range: 150,
-            effect: (user, target, game, ability) => {
-                game.cloakAlliesInRange(user, ability.range, ability.duration);
-            }
-        }),
-        ability2: new Ability({
-            id: 'orbital',
-            name: 'Orbital Strike',
-            description: 'Call in an orbital bombardment',
-            icon: '☄️',
-            type: AbilityType.AREA,
-            cooldown: 55,
-            damage: 55,
-            range: 400,
-            effect: (user, target, game, ability) => {
-                game.createOrbitalStrike(target.x, target.y, {
-                    radius: 100,
-                    damage: ability.getScaledDamage(),
-                    delay: 2.5
-                });
-            }
-        })
+        primary: { id: 'shotgun', name: 'Shotgun', short: 'Shotgun', description: 'Devastating at close range.', target: 'aim', cooldown: 0.9, damage: 20, range: 620,
+            cast: (g, u, t, a) => { for (let i = 0; i < 6; i++) g.shoot(u, t, { kind: 'bullet', damage: a.power / 6, speed: 2200, range: a.reach, spread: 0.075, color: 0xffb050, silent: i > 0 }); } },
+        secondary: { id: 'shield', name: 'Shield Projector', short: 'Shield', description: 'Absorbs 40 damage for the ally who needs it most.', target: 'ally', cooldown: 15, duration: 3, range: 620, selfOk: true,
+            cast: (g, u, t, a) => { t.ent.addBuff({ id: 'shielded', name: 'Shielded', duration: a.time + 2, shield: 40 * (1 + (a.level - 1) * 0.25), color: 0x4db8ff }); g.fx('shield', { ent: t.ent }); g.fx('beam', { from: u, to: t.ent, color: 0x4db8ff }); } },
+        ability1: { id: 'cloak', name: 'Cloaking Field', short: 'Cloak', description: 'Hides you and nearby allies for 4 seconds.', target: 'self', cooldown: 40, duration: 4, range: 320,
+            cast: (g, u, t, a) => g.cloakAllies(u, a) },
+        ability2: { id: 'orbital', name: 'Orbital Strike', short: 'Orbital', description: 'Bombards an area after a short delay.', target: 'ground', cooldown: 55, damage: 55, range: 1100, radius: 190,
+            cast: (g, u, t, a) => g.orbitalStrike(u, t, a) }
     }
 };
 
-/**
- * Monster Abilities Database
- */
 const MonsterAbilities = {
-    // Goliath - Heavy Brawler
     goliath: {
-        primary: new Ability({
-            id: 'melee',
-            name: 'Claw Strike',
-            description: 'Powerful melee attack',
-            icon: '👊',
-            type: AbilityType.DAMAGE,
-            cooldown: 0.7,
-            damage: 12,
-            range: 60,
-            effect: (user, target, game, ability) => {
-                const enemies = game.getEnemiesInRange(user, ability.range);
-                enemies.forEach(enemy => {
-                    game.dealDamage(enemy, ability.getScaledDamage(), user);
-                    game.createHitEffect(enemy.x, enemy.y, user.color);
-                });
-                game.createMeleeEffect(user, ability.range);
-            }
-        }),
-        ability1: new Ability({
-            id: 'rock_throw',
-            name: 'Rock Throw',
-            description: 'Hurl a massive boulder at hunters',
-            icon: '🪨',
-            type: AbilityType.PROJECTILE,
-            cooldown: 10,
-            damage: 28,
-            range: 400,
-            effect: (user, target, game, ability) => {
-                game.createProjectile(user, target, {
-                    speed: 350,
-                    damage: ability.getScaledDamage(),
-                    color: '#666666',
-                    size: 20,
-                    explosive: true,
-                    explosionRadius: 50
-                });
-            }
-        }),
-        ability2: new Ability({
-            id: 'leap_smash',
-            name: 'Leap Smash',
-            description: 'Leap to target location and smash the ground',
-            icon: '💨',
-            type: AbilityType.AREA,
-            cooldown: 14,
-            damage: 32,
-            range: 300,
-            effect: (user, target, game, ability) => {
-                game.leapTo(user, target.x, target.y, () => {
-                    game.createExplosion(user.x, user.y, {
-                        radius: 100,
-                        damage: ability.getScaledDamage(),
-                        color: '#8B4513'
-                    });
-                });
-            }
-        }),
-        ability3: new Ability({
-            id: 'fire_breath',
-            name: 'Fire Breath',
-            description: 'Breathe fire in a cone',
-            icon: '🔥',
-            type: AbilityType.AREA,
-            cooldown: 12,
-            damage: 22,
-            range: 150,
-            effect: (user, target, game, ability) => {
-                game.createConeAttack(user, target, {
-                    angle: 60,
-                    range: ability.range,
-                    damage: ability.getScaledDamage(),
-                    color: '#ff4400',
-                    duration: 0.5
-                });
-            }
-        }),
-        ability4: new Ability({
-            id: 'charge',
-            name: 'Charge',
-            description: 'Charge forward, knocking back hunters',
-            icon: '🦏',
-            type: AbilityType.UTILITY,
-            cooldown: 16,
-            damage: 18,
-            range: 250,
-            effect: (user, target, game, ability) => {
-                game.charge(user, target, {
-                    speed: 600,
-                    damage: ability.getScaledDamage(),
-                    knockback: 80
-                });
-            }
-        })
+        primary: { id: 'claw', name: 'Claw Strike', short: 'Claw', description: 'Sweeping melee blows.', target: 'aim', cooldown: 0.7, damage: 12, range: 74, cast: (g, u, t, a) => g.melee(u, a, 1.1) },
+        ability1: { id: 'rock_throw', name: 'Rock Throw', short: 'Boulder', description: 'Tears up a boulder and hurls it.', target: 'ground', cooldown: 10, damage: 28, range: 1100, radius: 120,
+            cast: (g, u, t, a) => g.lob(u, t, { kind: 'boulder', damage: a.power, blast: a.radius, r: 22, color: 0x9a8870 }) },
+        ability2: { id: 'leap_smash', name: 'Leap Smash', short: 'Leap', description: 'Leaps to a spot and craters it.', target: 'ground', cooldown: 14, damage: 32, range: 760, radius: 170,
+            cast: (g, u, t, a) => g.leap(u, t, a) },
+        ability3: { id: 'fire_breath', name: 'Fire Breath', short: 'Fire', description: 'Cone of flame that sets hunters alight.', target: 'aim', cooldown: 12, damage: 22, range: 340,
+            cast: (g, u, t, a) => g.breath(u, a) },
+        ability4: { id: 'charge', name: 'Charge', short: 'Charge', description: 'Tramples through anything in the way.', target: 'aim', cooldown: 16, damage: 18, range: 700,
+            cast: (g, u, t, a) => g.rush(u, t, { kind: 'charge', speed: 900, dist: a.reach, damage: a.power, knock: 420 }) }
     },
-
-    // Kraken - Flying Ranged
     kraken: {
-        primary: new Ability({
-            id: 'ranged_attack',
-            name: 'Lightning Strike',
-            description: 'Ranged lightning attack',
-            icon: '⚡',
-            type: AbilityType.PROJECTILE,
-            cooldown: 0.9,
-            damage: 10,
-            range: 350,
-            effect: (user, target, game, ability) => {
-                game.createProjectile(user, target, {
-                    speed: 500,
-                    damage: ability.getScaledDamage(),
-                    color: '#00ffff',
-                    size: 8
-                });
-            }
-        }),
-        ability1: new Ability({
-            id: 'banshee_mines',
-            name: 'Banshee Mines',
-            description: 'Deploy floating mines that home in on hunters',
-            icon: '💣',
-            type: AbilityType.TRAP,
-            cooldown: 12,
-            damage: 16,
-            effect: (user, target, game, ability) => {
-                for (let i = 0; i < 3; i++) {
-                    game.createHomingMine(user.x, user.y, {
-                        damage: ability.getScaledDamage(),
-                        speed: 150,
-                        lifespan: 10
-                    });
-                }
-            }
-        }),
-        ability2: new Ability({
-            id: 'lightning_storm',
-            name: 'Lightning Storm',
-            description: 'Call down lightning in an area',
-            icon: '🌩️',
-            type: AbilityType.AREA,
-            cooldown: 16,
-            damage: 38,
-            range: 300,
-            effect: (user, target, game, ability) => {
-                game.createLightningStorm(target.x, target.y, {
-                    radius: 120,
-                    damage: ability.getScaledDamage(),
-                    strikes: 5,
-                    duration: 2
-                });
-            }
-        }),
-        ability3: new Ability({
-            id: 'aftershock',
-            name: 'Aftershock',
-            description: 'Release a pulse of energy around you',
-            icon: '💫',
-            type: AbilityType.AREA,
-            cooldown: 10,
-            damage: 24,
-            range: 120,
-            effect: (user, target, game, ability) => {
-                game.createExplosion(user.x, user.y, {
-                    radius: ability.range,
-                    damage: ability.getScaledDamage(),
-                    color: '#9900ff'
-                });
-            }
-        }),
-        ability4: new Ability({
-            id: 'vortex',
-            name: 'Vortex',
-            description: 'Create a vortex that pulls in hunters',
-            icon: '🌀',
-            type: AbilityType.UTILITY,
-            cooldown: 20,
-            duration: 2.5,
-            range: 200,
-            effect: (user, target, game, ability) => {
-                game.createVortex(target.x, target.y, {
-                    radius: ability.range,
-                    duration: ability.duration,
-                    pullStrength: 150
-                });
-            }
-        })
+        primary: { id: 'bolt', name: 'Lightning Bolt', short: 'Bolt', description: 'Ranged bolt of electricity.', target: 'aim', cooldown: 0.9, damage: 10, range: 1200,
+            cast: (g, u, t, a) => g.shoot(u, t, { kind: 'orb', damage: a.power, speed: 1150, range: a.reach, r: 13, color: 0x5fe8ff }) },
+        ability1: { id: 'banshee_mines', name: 'Banshee Mines', short: 'Mines', description: 'Three mines that hunt down hunters.', target: 'self', cooldown: 12, damage: 16, duration: 10,
+            cast: (g, u, t, a) => g.releaseMines(u, a) },
+        ability2: { id: 'lightning_storm', name: 'Lightning Storm', short: 'Storm', description: 'Repeated strikes across an area.', target: 'ground', cooldown: 16, damage: 38, range: 1000, radius: 230, duration: 2.4,
+            cast: (g, u, t, a) => g.lightningStorm(u, t, a) },
+        ability3: { id: 'aftershock', name: 'Aftershock', short: 'Pulse', description: 'Discharges energy all around you.', target: 'self', cooldown: 10, damage: 24, range: 260,
+            cast: (g, u, t, a) => g.pulse(u, a, 0x7a9cff) },
+        ability4: { id: 'vortex', name: 'Vortex', short: 'Vortex', description: 'Drags hunters into one spot.', target: 'ground', cooldown: 20, damage: 0, range: 900, radius: 330, duration: 2.5,
+            cast: (g, u, t, a) => g.vortex(u, t, a) }
     },
-
-    // Wraith - Stealthy Assassin
     wraith: {
-        primary: new Ability({
-            id: 'slash',
-            name: 'Scythe Slash',
-            description: 'Quick slashing attack',
-            icon: '⚔️',
-            type: AbilityType.DAMAGE,
-            cooldown: 0.5,
-            damage: 10,
-            range: 50,
-            effect: (user, target, game, ability) => {
-                const enemies = game.getEnemiesInRange(user, ability.range);
-                enemies.forEach(enemy => {
-                    game.dealDamage(enemy, ability.getScaledDamage(), user);
-                    game.createHitEffect(enemy.x, enemy.y, user.color);
-                });
-                game.createSlashEffect(user);
-            }
-        }),
-        ability1: new Ability({
-            id: 'warp_blast',
-            name: 'Warp Blast',
-            description: 'Teleport and explode at target location',
-            icon: '✨',
-            type: AbilityType.AREA,
-            cooldown: 8,
-            damage: 30,
-            range: 250,
-            effect: (user, target, game, ability) => {
-                game.teleportTo(user, target.x, target.y, () => {
-                    game.createExplosion(user.x, user.y, {
-                        radius: 80,
-                        damage: ability.getScaledDamage(),
-                        color: '#ff00ff'
-                    });
-                });
-            }
-        }),
-        ability2: new Ability({
-            id: 'abduction',
-            name: 'Abduction',
-            description: 'Grab a hunter and drag them to you',
-            icon: '👻',
-            type: AbilityType.UTILITY,
-            cooldown: 16,
-            damage: 14,
-            range: 300,
-            effect: (user, target, game, ability) => {
-                game.createAbduction(user, target, {
-                    damage: ability.getScaledDamage(),
-                    range: ability.range
-                });
-            }
-        }),
-        ability3: new Ability({
-            id: 'supernova',
-            name: 'Supernova',
-            description: 'Create a damage field and attack rapidly',
-            icon: '💥',
-            type: AbilityType.BUFF,
-            cooldown: 24,
-            duration: 3,
-            effect: (user, target, game, ability) => {
-                user.addBuff({
-                    id: 'supernova',
-                    name: 'Supernova',
-                    duration: ability.duration,
-                    attackSpeedMultiplier: 2,
-                    color: '#ff00ff'
-                });
-                game.createSupernova(user, ability.duration);
-            }
-        }),
-        ability4: new Ability({
-            id: 'decoy',
-            name: 'Decoy',
-            description: 'Create a decoy and become invisible',
-            icon: '🎭',
-            type: AbilityType.UTILITY,
-            cooldown: 28,
-            duration: 4,
-            effect: (user, target, game, ability) => {
-                game.createDecoy(user, ability.duration);
-                user.addBuff({
-                    id: 'invisible',
-                    name: 'Invisible',
-                    duration: ability.duration,
-                    invisible: true,
-                    color: 'transparent'
-                });
-            }
-        })
+        primary: { id: 'slash', name: 'Scythe Slash', short: 'Slash', description: 'Rapid slashes.', target: 'aim', cooldown: 0.5, damage: 10, range: 66, cast: (g, u, t, a) => g.melee(u, a, 1.0) },
+        ability1: { id: 'warp_blast', name: 'Warp Blast', short: 'Warp', description: 'Teleports and detonates on arrival.', target: 'ground', cooldown: 8, damage: 30, range: 720, radius: 150,
+            cast: (g, u, t, a) => g.warp(u, t, a) },
+        ability2: { id: 'abduction', name: 'Abduction', short: 'Abduct', description: 'Snatches a hunter and drags them to you.', target: 'aim', cooldown: 16, damage: 14, range: 800,
+            cast: (g, u, t, a) => g.grab(u, t, a, 0xd060ff) },
+        ability3: { id: 'supernova', name: 'Supernova', short: 'Nova', description: 'Damage field and double attack speed.', target: 'self', cooldown: 24, damage: 10, duration: 3, range: 260,
+            cast: (g, u, t, a) => g.supernova(u, a) },
+        ability4: { id: 'decoy', name: 'Decoy', short: 'Decoy', description: 'Sends out a double while you vanish.', target: 'self', cooldown: 28, duration: 4,
+            cast: (g, u, t, a) => g.decoy(u, a) }
     },
-
-    // Behemoth - Massive Tank
     behemoth: {
-        primary: new Ability({
-            id: 'smash',
-            name: 'Heavy Smash',
-            description: 'Devastating ground slam',
-            icon: '👊',
-            type: AbilityType.DAMAGE,
-            cooldown: 1.1,
-            damage: 18,
-            range: 80,
-            effect: (user, target, game, ability) => {
-                const enemies = game.getEnemiesInRange(user, ability.range);
-                enemies.forEach(enemy => {
-                    game.dealDamage(enemy, ability.getScaledDamage(), user);
-                    game.createHitEffect(enemy.x, enemy.y, user.color);
-                });
-                game.createShockwave(user, ability.range);
-            }
-        }),
-        ability1: new Ability({
-            id: 'lava_bomb',
-            name: 'Lava Bomb',
-            description: 'Launch lava bombs that leave burning pools',
-            icon: '🌋',
-            type: AbilityType.AREA,
-            cooldown: 12,
-            damage: 24,
-            range: 350,
-            effect: (user, target, game, ability) => {
-                game.createLavaBomb(user, target, {
-                    damage: ability.getScaledDamage(),
-                    poolDuration: 4,
-                    poolDamage: 6
-                });
-            }
-        }),
-        ability2: new Ability({
-            id: 'rock_wall',
-            name: 'Rock Wall',
-            description: 'Create a wall of rock',
-            icon: '🧱',
-            type: AbilityType.UTILITY,
-            cooldown: 18,
-            duration: 6,
-            range: 200,
-            effect: (user, target, game, ability) => {
-                game.createRockWall(user, target, {
-                    width: 200,
-                    duration: ability.duration
-                });
-            }
-        }),
-        ability3: new Ability({
-            id: 'tongue_grab',
-            name: 'Tongue Grab',
-            description: 'Pull a hunter towards you',
-            icon: '👅',
-            type: AbilityType.UTILITY,
-            cooldown: 14,
-            damage: 12,
-            range: 300,
-            effect: (user, target, game, ability) => {
-                game.createTongueGrab(user, target, {
-                    damage: ability.getScaledDamage(),
-                    pullSpeed: 400
-                });
-            }
-        }),
-        ability4: new Ability({
-            id: 'roll',
-            name: 'Roll',
-            description: 'Roll into a ball and crush hunters',
-            icon: '🏃',
-            type: AbilityType.UTILITY,
-            cooldown: 10,
-            damage: 16,
-            effect: (user, target, game, ability) => {
-                game.startRoll(user, target, {
-                    speed: 450,
-                    damage: ability.getScaledDamage(),
-                    duration: 2.5
-                });
-            }
-        })
+        primary: { id: 'smash', name: 'Heavy Smash', short: 'Smash', description: 'Slow, brutal blows.', target: 'aim', cooldown: 1.1, damage: 18, range: 86, cast: (g, u, t, a) => g.melee(u, a, 1.3) },
+        ability1: { id: 'lava_bomb', name: 'Lava Bomb', short: 'Lava', description: 'Leaves a burning pool.', target: 'ground', cooldown: 12, damage: 24, range: 1000, radius: 130, duration: 4,
+            cast: (g, u, t, a) => g.lob(u, t, { kind: 'lava', damage: a.power, blast: a.radius, r: 18, color: 0xff5a1a, pool: a.time }) },
+        ability2: { id: 'rock_wall', name: 'Rock Wall', short: 'Wall', description: 'Raises a wall to split the team.', target: 'ground', cooldown: 18, damage: 0, range: 600, duration: 6,
+            cast: (g, u, t, a) => g.rockWall(u, t, a) },
+        ability3: { id: 'tongue_grab', name: 'Tongue Grab', short: 'Tongue', description: 'Yanks a hunter into reach.', target: 'aim', cooldown: 14, damage: 12, range: 820,
+            cast: (g, u, t, a) => g.grab(u, t, a, 0xff7a6a) },
+        ability4: { id: 'roll', name: 'Roll', short: 'Roll', description: 'Curls up and flattens everyone in the way.', target: 'aim', cooldown: 10, damage: 16, range: 1000,
+            cast: (g, u, t, a) => g.rush(u, t, { kind: 'roll', speed: 640, dist: a.reach, damage: a.power, knock: 340 }) }
     }
 };
 
-/**
- * Get abilities for a character
- */
-function getAbilitiesForCharacter(role, characterId) {
-    if (role === 'hunter') {
-        return HunterAbilities[characterId] || null;
-    } else if (role === 'monster') {
-        return MonsterAbilities[characterId] || null;
-    }
-    return null;
+function createAbilities(defs) {
+    const out = {};
+    for (const key in defs) out[key] = new Ability(defs[key]);
+    return out;
 }
-
-/**
- * Clone abilities (for new instances)
- */
-function cloneAbilities(abilities) {
-    const cloned = {};
-    for (const key in abilities) {
-        cloned[key] = new Ability({
-            id: abilities[key].id,
-            name: abilities[key].name,
-            description: abilities[key].description,
-            icon: abilities[key].icon,
-            type: abilities[key].type,
-            cooldown: abilities[key].cooldown,
-            damage: abilities[key].damage,
-            range: abilities[key].range,
-            duration: abilities[key].duration,
-            cost: abilities[key].cost,
-            maxLevel: abilities[key].maxLevel,
-            effect: abilities[key].effect
-        });
-    }
-    return cloned;
-}
-
-// Export
-window.AbilityType = AbilityType;
-window.Ability = Ability;
-window.HunterAbilities = HunterAbilities;
-window.MonsterAbilities = MonsterAbilities;
-window.getAbilitiesForCharacter = getAbilitiesForCharacter;
-window.cloneAbilities = cloneAbilities;

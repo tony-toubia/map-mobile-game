@@ -1,184 +1,61 @@
-# Primal Hunt - Hunters vs Monsters
+# Primal Hunt
 
-A mobile-first asymmetric multiplayer game inspired by Evolve, where players can choose to be a **Hunter** or a **Monster** in an epic battle of survival.
+A third-person hunt for one player: four hunters against one monster that keeps evolving. Play either side; the AI plays everyone else. It runs in the browser on phones and desktops, with no build step and no asset files: every model, texture and sound is generated in code.
 
-## Game Overview
+## Play
 
-### Choose Your Side
+Serve the folder with any static web server and open it:
 
-**HUNTERS** 🎯
-- Work as a team of 4 hunters to track and capture the monster
-- Each hunter has a unique class with specialized abilities
-- Coordinate attacks and use tactics to corner the monster before it evolves
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
 
-**MONSTER** 👹
-- Start as a weak creature and evolve by feeding on wildlife
-- Grow through 3 evolution stages, becoming increasingly powerful
-- Eliminate all hunters or survive until fully evolved
-
-## Hunter Classes
-
-| Class | Role | Special Abilities |
-|-------|------|-------------------|
-| **Assault** | Damage Dealer | Assault Rifle, Grenades, Rockets, Adrenaline Rush |
-| **Trapper** | Control | SMG, Harpoon, Bear Traps, Mobile Arena Dome |
-| **Medic** | Support | Pistol, Heal Burst, Healing Beam, Revive |
-| **Support** | Utility | Shotgun, Shield Projector, Cloaking Field, Orbital Strike |
-
-## Monster Types
-
-| Monster | Playstyle | Key Abilities |
-|---------|-----------|---------------|
-| **Goliath** | Heavy Brawler | Rock Throw, Leap Smash, Fire Breath, Charge |
-| **Kraken** | Flying Ranged | Lightning Strike, Banshee Mines, Lightning Storm, Vortex |
-| **Wraith** | Stealthy Assassin | Warp Blast, Abduction, Supernova, Decoy |
-| **Behemoth** | Massive Tank | Lava Bomb, Rock Wall, Tongue Grab, Roll |
-
-## Evolution System
-
-Monsters evolve by feeding on wildlife scattered across the map:
-
-- **Stage 1**: Weak but stealthy - focus on feeding and avoiding hunters
-- **Stage 2**: Balanced power - can start engaging in fights
-- **Stage 3**: Ultimate form - hunt down the hunters!
-
-Each evolution increases:
-- Health
-- Damage
-- Armor
-- Size
-- Ability power
+Opening `index.html` directly from disk also works in most browsers. To play on a phone, open `http://<your computer's IP>:8000` on the same Wi-Fi. WebGL 2 is required.
 
 ## Controls
 
-### Mobile
-- **Virtual Joystick**: Move your character
-- **Ability Buttons**: Tap to use abilities
-- **Touch Screen**: Aim direction
+| | Keyboard and mouse | Touch | Gamepad |
+|---|---|---|---|
+| Move | W A S D | Left thumb | Left stick |
+| Look | Mouse | Drag on the right | Right stick |
+| Attack | Left click | Large button | Right trigger |
+| Abilities | 1–4, right click for the first | Round buttons | Bumpers, X, Y |
+| Dodge / leap | Shift | Dodge | B |
+| Jump / jetpack | Space | Jet | A |
+| Monster: sneak, smell, evolve | C, Q, E | Buttons | Stick click, D-pad up, D-pad down |
 
-### Desktop
-- **WASD/Arrows**: Movement
-- **Mouse**: Aim
-- **1-6 Keys**: Abilities
-- **Space**: Primary attack
-- **ESC**: Pause menu
+Hold an area ability to preview where it lands, and release to use it.
 
-## Features
+## Rules
 
-- 🎮 Touch-optimized mobile controls
-- 🗺️ Procedurally generated maps with varied terrain
-- 🐺 Wildlife AI for monster feeding
-- 🤖 Smart AI for both hunters and monsters
-- 🔊 Procedural sound effects
-- 📊 Upgrade/skill system
-- ⏱️ Timed matches with win conditions
-- 🏆 End-game statistics
-- 🎨 **Full 3D Graphics** with Three.js
+- **Hunters win** by killing the monster.
+- **The monster wins** by downing all four hunters, destroying the power relay at stage 3, or lasting ten minutes.
+- Hunters only know what the squad has seen: follow footprints, or wait for the periodic orbital scan.
+- Downed hunters can be revived for 22 seconds, then return with the dropship.
+- The monster eats to evolve and regrow armour. Evolving takes five seconds and leaves it exposed.
+- When the monster evolves, both sides pick upgrades.
 
-## 3D Graphics Engine
+## Code
 
-The game features a complete 3D rendering engine built with Three.js:
+| Path | What it does |
+|---|---|
+| `js/game.js` | Match simulation. No DOM or rendering; announces everything through events |
+| `js/ai.js`, `js/map.js`, `js/abilities.js`, `js/characters.js` | AI, seeded terrain, ability and character data |
+| `js/render/sculpt.js` | Blends soft shapes into skinned creature meshes |
+| `js/render/models.js` | Hunters, monsters, wildlife, and their procedural animation |
+| `js/render/world.js` | Terrain, sky, water, forest, grass |
+| `js/render/fx.js`, `js/render/post.js` | Particles and effects; bloom, light shafts, grading |
+| `js/render/view.js` | Camera, quality levels, simulation-to-scene sync |
+| `js/input.js`, `js/ui.js`, `js/audio.js`, `js/main.js` | Controls, HUD and menus, synthesised sound, app loop |
 
-### Visual Features
-- **Isometric 3D Camera**: Smooth-following camera with cinematic perspective
-- **Dynamic Terrain**: Height-mapped terrain with water, forests, and caves
-- **3D Characters**: Stylized geometric models for hunters and monsters
-  - Unique visual designs for each monster type (Goliath, Kraken, Wraith, Behemoth)
-  - Evolution glow effects that intensify with each stage
-- **GPU Particle Systems**: Explosions, fire, lightning, and magic effects
-- **Dynamic Lighting**: Ability effects cast real-time lights
-- **Post-Processing**:
-  - Bloom for glowing effects
-  - Vignette for cinematic feel
-  - Color grading for atmosphere
-- **Shadows**: Real-time shadow mapping
+## Tools
 
-### Performance
-- Optimized for mobile devices
-- Instanced rendering for vegetation
-- Level-of-detail management
-- Efficient particle pooling
-
-## Technical Details
-
-- **3D Engine**: Three.js (WebGL)
-- **Game Logic**: Vanilla JavaScript
-- **No Build Required**: Runs directly in browser
-- **Mobile-First**: Responsive design for all screen sizes
-- **Audio**: Web Audio API for procedural sounds
-
-## How to Play
-
-1. Open `index.html` in a modern web browser
-2. Click "PLAY GAME"
-3. Choose to be a Hunter or Monster
-4. Select your class/type
-5. Hunt or be hunted!
-
-## Win Conditions
-
-**Hunters Win If:**
-- The monster is eliminated (health reaches 0)
-
-**Monster Wins If:**
-- All hunters are eliminated
-- Time runs out (monster escapes)
-
-## File Structure
-
-```
-primal-hunt/
-├── index.html              # Main HTML file
-├── css/
-│   └── style.css           # Game styles
-├── js/
-│   ├── utils.js            # Utility functions
-│   ├── audio.js            # Sound system
-│   ├── abilities.js        # Ability definitions
-│   ├── characters.js       # Hunter/Monster classes
-│   ├── map.js              # Map generation
-│   ├── ai.js               # AI controllers
-│   ├── ui.js               # UI management
-│   ├── game.js             # Main game engine (2D)
-│   ├── game3d.js           # 3D game extension
-│   ├── main.js             # Entry point
-│   └── engine3d/           # 3D Engine Components
-│       ├── Renderer3D.js   # Three.js renderer setup
-│       ├── Terrain3D.js    # Procedural 3D terrain
-│       ├── Characters3D.js # 3D character models
-│       ├── Effects3D.js    # Particle systems & effects
-│       └── PostProcessing.js # Bloom, vignette, etc.
-└── README.md               # This file
+```bash
+node tools/simulate.js 14 normal   # AI-only matches: win rates, length, downs
 ```
 
-## Browser Support
+Balance lives in `js/abilities.js`, `js/characters.js` (`power` per monster) and `DAMAGE_SCALE` in `js/game.js`.
+`tools/viewer.html?ids=goliath,assault&action=roar&t=0.5` poses any model.
 
-- Chrome 60+
-- Firefox 55+
-- Safari 11+
-- Edge 79+
-
-## Development
-
-The game is built with vanilla JavaScript and requires no build process. Simply serve the files with any static file server or open `index.html` directly in a browser.
-
-### Debug Commands
-
-Open the browser console and use:
-
-```javascript
-debug.addPoints(10)  // Add upgrade points
-debug.evolve()       // Feed monster
-debug.heal()         // Heal player
-debug.killAll()      // Kill all enemies
-debug.god()          // Toggle god mode
-debug.stats()        // View game stats
-```
-
-## License
-
-MIT License - Feel free to use, modify, and distribute.
-
----
-
-**Primal Hunt** - *The Hunt Begins* 🦁
+Three.js r160 is bundled in `vendor/` under the MIT licence.

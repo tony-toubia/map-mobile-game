@@ -1,877 +1,307 @@
 /**
- * AI System for Primal Hunt
- * Controls monster and hunter AI behavior with obstacle avoidance
+ * Computer-controlled hunters and monster. They play by the player's rules:
+ * same movement, same cooldowns, and hunters only know what the squad has seen.
  */
 
-const AIState = {
-    IDLE: 'idle',
-    PATROL: 'patrol',
-    CHASE: 'chase',
-    ATTACK: 'attack',
-    FLEE: 'flee',
-    FEED: 'feed',
-    EVOLVE: 'evolve',
-    SUPPORT: 'support',
-    HEAL: 'heal',
-    SNEAK: 'sneak'
-};
+/** Bend a heading around rocks, trees and deep water. */
+function steer(map, e, angle, look = 95) {
+    const clear = a => {
+        for (const k of [0.45, 1]) {
+            const x = e.x + Math.cos(a) * look * k, y = e.y + Math.sin(a) * look * k;
+            if (x < 100 || y < 100 || x > map.size - 100 || y > map.size - 100) return false;
+            if (map.obstacleAt(x, y, e.radius * 0.9, e.z + 6)) return false;
+            if (!e.flies && map.isWater(x, y, 30)) return false;
+        }
+        return true;
+    };
+    if (clear(angle)) { e.steerSide = 0; return angle; }
+    const side = e.steerSide || (e.id % 2 ? 1 : -1);
+    for (let off = 0.35; off < 2.9; off += 0.35) {
+        for (const s of [side, -side]) if (clear(angle + off * s)) { e.steerSide = s; return angle + off * s; }
+    }
+    return angle + Math.PI;
+}
 
-/**
- * Base AI Controller
- */
 class AIController {
-    constructor(entity) {
+    constructor(entity, game) {
         this.entity = entity;
-        this.state = AIState.IDLE;
-        this.target = null;
-        this.lastStateChange = 0;
-        this.stateTimer = 0;
-        this.thinkTimer = 0;
-        this.thinkInterval = 0.2;
-        this.path = [];
-        this.pathIndex = 0;
-        this.avoidanceAngle = 0;
-        this.stuckTimer = 0;
-        this.lastPos = { x: 0, y: 0 };
+        this.game = game;
+        this.timer = Math.random() * 0.3;
+        this.wander = Math.random() * 6.28;
+        this.strafe = Math.random() < 0.5 ? 1 : -1;
+        this.strafeTimer = 0;
+        this.stuck = 0;
+        this.skill = { easy: 0.45, normal: 0.7, hard: 1 }[game.difficulty] || 0.7;
     }
 
-    update(dt, game) {
-        this.stateTimer += dt;
-        this.thinkTimer += dt;
-
-        if (this.thinkTimer >= this.thinkInterval) {
-            this.thinkTimer = 0;
-            this.think(game);
-        }
-
-        this.executeState(dt, game);
-
-        // Stuck detection - if entity hasn't moved significantly, adjust path
-        this.stuckTimer += dt;
-        if (this.stuckTimer > 0.5) {
-            const movedDist = Utils.distance(this.entity.x, this.entity.y, this.lastPos.x, this.lastPos.y);
-            if (movedDist < 5 && (this.entity.vx !== 0 || this.entity.vy !== 0)) {
-                // Entity is stuck, add random avoidance
-                this.avoidanceAngle = (Math.random() - 0.5) * Math.PI;
-            } else {
-                this.avoidanceAngle *= 0.8; // Decay avoidance
-            }
-            this.lastPos.x = this.entity.x;
-            this.lastPos.y = this.entity.y;
-            this.stuckTimer = 0;
-        }
+    update(dt) {
+        this.timer -= dt;
+        if (this.timer <= 0) { this.timer = 0.22 - this.skill * 0.08; this.think(); }
+        if ((this.strafeTimer -= dt) <= 0) { this.strafeTimer = 1 + Math.random() * 1.8; this.strafe = Math.random() < 0.5 ? 1 : -1; }
+        this.act(dt);
     }
 
-    think(game) {
-        // Override in subclasses
+    go(angle, pace = 1) {
+        const e = this.entity;
+        const a = steer(this.game.map, e, angle);
+        e.mx = Math.cos(a) * pace; e.my = Math.sin(a) * pace;
+        // Shake loose when pinned against something.
+        if (pace > 0.5 && Math.hypot(e.vx, e.vy) < 25 && !e.rooted) { if (++this.stuck > 40) { this.stuck = 0; e.steerSide = -(e.steerSide || 1); this.game.dash(e, Math.cos(a + 1.6), Math.sin(a + 1.6)); } } else this.stuck = 0;
     }
+    goTo(p, pace = 1) { this.go(Math.atan2(p.y - this.entity.y, p.x - this.entity.x), pace); }
+    halt() { this.entity.mx = this.entity.my = 0; }
 
-    executeState(dt, game) {
-        // Override in subclasses
+    /** Hold a distance to a target while circling it. */
+    orbit(t, range, pace = 0.75) {
+        const e = this.entity, d = Utils.dist(e, t), to = Math.atan2(t.y - e.y, t.x - e.x);
+        if (d > range * 1.2) this.go(to, 1);
+        else if (d < range * 0.7) this.go(to + Math.PI + this.strafe * 0.5, 1);
+        else this.go(to + (Math.PI / 2) * this.strafe, pace);
     }
-
-    setState(newState) {
-        if (this.state !== newState) {
-            this.state = newState;
-            this.stateTimer = 0;
-            this.lastStateChange = Date.now();
-        }
-    }
-
-    moveToward(targetX, targetY, speed, game) {
-        let angle = Utils.angle(this.entity.x, this.entity.y, targetX, targetY);
-
-        // Obstacle avoidance
-        if (game) {
-            angle = this.avoidObstacles(angle, speed, game);
-        }
-
-        // Apply stuck avoidance
-        angle += this.avoidanceAngle;
-
-        this.entity.vx = Math.cos(angle) * speed;
-        this.entity.vy = Math.sin(angle) * speed;
-    }
-
-    moveAway(targetX, targetY, speed, game) {
-        let angle = Utils.angle(targetX, targetY, this.entity.x, this.entity.y);
-
-        if (game) {
-            angle = this.avoidObstacles(angle, speed, game);
-        }
-
-        angle += this.avoidanceAngle;
-
-        this.entity.vx = Math.cos(angle) * speed;
-        this.entity.vy = Math.sin(angle) * speed;
-    }
-
-    avoidObstacles(desiredAngle, speed, game) {
-        const lookAhead = this.entity.radius + 40;
-        const entity = this.entity;
-
-        // Check forward direction for obstacles
-        const checkX = entity.x + Math.cos(desiredAngle) * lookAhead;
-        const checkY = entity.y + Math.sin(desiredAngle) * lookAhead;
-
-        const obstacle = game.map.getObstacleCollision(checkX, checkY, entity.radius);
-        if (!obstacle) {
-            // Also check map bounds
-            const tile = game.map.getTileAt(checkX, checkY);
-            if (tile !== TerrainType.WATER) {
-                return desiredAngle;
-            }
-        }
-
-        // Try angles to the left and right to find a clear path
-        for (let offset = 0.4; offset <= Math.PI; offset += 0.4) {
-            // Try right
-            const rightAngle = desiredAngle + offset;
-            const rightX = entity.x + Math.cos(rightAngle) * lookAhead;
-            const rightY = entity.y + Math.sin(rightAngle) * lookAhead;
-            const rightObs = game.map.getObstacleCollision(rightX, rightY, entity.radius);
-            const rightTile = game.map.getTileAt(rightX, rightY);
-            if (!rightObs && rightTile !== TerrainType.WATER) {
-                return rightAngle;
-            }
-
-            // Try left
-            const leftAngle = desiredAngle - offset;
-            const leftX = entity.x + Math.cos(leftAngle) * lookAhead;
-            const leftY = entity.y + Math.sin(leftAngle) * lookAhead;
-            const leftObs = game.map.getObstacleCollision(leftX, leftY, entity.radius);
-            const leftTile = game.map.getTileAt(leftX, leftY);
-            if (!leftObs && leftTile !== TerrainType.WATER) {
-                return leftAngle;
-            }
-        }
-
-        // No clear path found, reverse
-        return desiredAngle + Math.PI;
-    }
-
-    stop() {
-        this.entity.vx = 0;
-        this.entity.vy = 0;
-    }
-
-    getDistanceToTarget() {
-        if (!this.target) return Infinity;
-        return Utils.distance(this.entity.x, this.entity.y, this.target.x, this.target.y);
-    }
-
-    canSeeTarget(game) {
-        if (!this.target) return false;
-        return !this.target.isInvisible();
-    }
+    aimAt(t, lead = 0) { this.entity.aim = { x: t.x + (t.vx || 0) * lead, y: t.y + (t.vy || 0) * lead, z: t.z + (t.height || 0) * 0.5 }; }
 }
 
-/**
- * Monster AI Controller
- */
-class MonsterAI extends AIController {
-    constructor(entity, difficulty = 'normal') {
-        super(entity);
-        this.difficulty = difficulty;
-
-        const difficultyMods = {
-            easy: { aggressiveness: 0.3, accuracy: 0.6, reactionTime: 0.4 },
-            normal: { aggressiveness: 0.5, accuracy: 0.8, reactionTime: 0.25 },
-            hard: { aggressiveness: 0.8, accuracy: 0.95, reactionTime: 0.15 }
-        };
-
-        this.mods = difficultyMods[difficulty] || difficultyMods.normal;
-        this.aggressiveness = this.mods.aggressiveness;
-
-        this.huntingTarget = null;
-        this.feedingTarget = null;
-        this.lastAbilityUse = 0;
-        this.abilityDelay = 1.5;
-        this.sneakTimer = 0;
-    }
-
-    think(game) {
-        const hunters = game.getAliveHunters();
-        const wildlife = game.getAliveWildlife();
-
-        // If evolving, don't change state
-        if (this.entity.isEvolving) {
-            this.setState(AIState.EVOLVE);
-            return;
-        }
-
-        // Find nearest visible hunter
-        let nearestHunter = null;
-        let nearestHunterDist = Infinity;
-
-        for (const hunter of hunters) {
-            if (hunter.isInvisible()) continue;
-            const dist = Utils.distance(this.entity.x, this.entity.y, hunter.x, hunter.y);
-            if (dist < nearestHunterDist) {
-                nearestHunterDist = dist;
-                nearestHunter = hunter;
-            }
-        }
-
-        // Find nearest wildlife for feeding
-        let nearestWildlife = null;
-        let nearestWildlifeDist = Infinity;
-
-        for (const animal of wildlife) {
-            const dist = Utils.distance(this.entity.x, this.entity.y, animal.x, animal.y);
-            if (dist < nearestWildlifeDist) {
-                nearestWildlifeDist = dist;
-                nearestWildlife = animal;
-            }
-        }
-
-        const stage = this.entity.evolutionStage;
-        const healthPercent = this.entity.health / this.entity.maxHealth;
-
-        // Ready to evolve - find safe spot
-        if (this.entity.pendingEvolution) {
-            if (nearestHunterDist > 400) {
-                // Safe to evolve
-                this.entity.startEvolution();
-                this.entity.autoUpgradeAbilities();
-                this.setState(AIState.EVOLVE);
-                return;
-            } else {
-                // Flee to safe distance then evolve
-                this.setState(AIState.FLEE);
-                this.target = nearestHunter;
-                return;
-            }
-        }
-
-        // Low health - flee and feed
-        if (healthPercent < 0.3 && stage < 3) {
-            if (nearestHunterDist < 250) {
-                this.setState(AIState.FLEE);
-                this.target = nearestHunter;
-            } else if (nearestWildlife) {
-                this.setState(AIState.FEED);
-                this.target = nearestWildlife;
-            } else {
-                this.setState(AIState.FLEE);
-                this.target = nearestHunter;
-            }
-            return;
-        }
-
-        // Stage 1 - focus on feeding, sneak when hunters nearby
-        if (stage === 1) {
-            if (nearestHunterDist < 200) {
-                if (nearestHunterDist < 120 && Math.random() < this.aggressiveness * 0.3) {
-                    this.setState(AIState.ATTACK);
-                    this.target = nearestHunter;
-                } else {
-                    // Sneak away
-                    if (!this.entity.sneaking) this.entity.toggleSneak();
-                    this.setState(AIState.FLEE);
-                    this.target = nearestHunter;
-                }
-            } else {
-                if (this.entity.sneaking && nearestHunterDist > 350) {
-                    this.entity.toggleSneak();
-                }
-                if (nearestWildlife && nearestWildlifeDist < 400) {
-                    this.setState(AIState.FEED);
-                    this.target = nearestWildlife;
-                } else {
-                    this.setState(AIState.PATROL);
-                }
-            }
-            return;
-        }
-
-        // Stage 2 - balance feeding and fighting, use abilities more
-        if (stage === 2) {
-            if (nearestHunterDist < 200 && Math.random() < this.aggressiveness) {
-                this.setState(AIState.ATTACK);
-                this.target = nearestHunter;
-            } else if (nearestWildlife && this.entity.getEvolutionPercent() < 80) {
-                this.setState(AIState.FEED);
-                this.target = nearestWildlife;
-            } else if (nearestHunter && nearestHunterDist < 400) {
-                this.setState(AIState.CHASE);
-                this.target = nearestHunter;
-            } else {
-                this.setState(AIState.PATROL);
-            }
-            return;
-        }
-
-        // Stage 3 - hunt the hunters aggressively, attack power relay
-        if (stage === 3) {
-            if (nearestHunter) {
-                if (nearestHunterDist < 120) {
-                    this.setState(AIState.ATTACK);
-                } else {
-                    this.setState(AIState.CHASE);
-                }
-                this.target = nearestHunter;
-            } else if (game.powerRelay && game.powerRelay.active) {
-                // Go attack the power relay
-                this.target = game.powerRelay;
-                this.setState(AIState.CHASE);
-            } else {
-                this.setState(AIState.PATROL);
-            }
-        }
-    }
-
-    executeState(dt, game) {
-        switch (this.state) {
-            case AIState.IDLE:
-                this.stop();
-                break;
-            case AIState.PATROL:
-                this.patrol(dt, game);
-                break;
-            case AIState.CHASE:
-                this.chase(dt, game);
-                break;
-            case AIState.ATTACK:
-                this.attack(dt, game);
-                break;
-            case AIState.FLEE:
-                this.flee(dt, game);
-                break;
-            case AIState.FEED:
-                this.feed(dt, game);
-                break;
-            case AIState.EVOLVE:
-                this.stop();
-                break;
-        }
-    }
-
-    patrol(dt, game) {
-        // Use smell periodically
-        if (this.entity.smellCooldown <= 0 && Math.random() < 0.02) {
-            this.entity.useSmell();
-        }
-
-        if (this.stateTimer > 2) {
-            const angle = Math.random() * Math.PI * 2;
-            this.moveToward(
-                this.entity.x + Math.cos(angle) * 200,
-                this.entity.y + Math.sin(angle) * 200,
-                this.entity.speed * 0.5,
-                game
-            );
-            this.stateTimer = 0;
-        }
-    }
-
-    chase(dt, game) {
-        if (!this.target || (this.target.isAlive !== undefined && !this.target.isAlive)) {
-            this.setState(AIState.PATROL);
-            return;
-        }
-
-        const dist = this.getDistanceToTarget();
-
-        if (dist < 80) {
-            this.setState(AIState.ATTACK);
-            return;
-        }
-
-        this.moveToward(this.target.x, this.target.y, this.entity.speed, game);
-
-        // Try to use gap-closing abilities when in range
-        if (dist < 300) {
-            this.tryUseAbility('ability2', game);
-        }
-    }
-
-    attack(dt, game) {
-        if (!this.target || (this.target.isAlive !== undefined && !this.target.isAlive)) {
-            this.setState(AIState.CHASE);
-            return;
-        }
-
-        const dist = this.getDistanceToTarget();
-
-        if (dist > 180) {
-            this.setState(AIState.CHASE);
-            return;
-        }
-
-        // Face target
-        this.entity.facingAngle = Utils.angle(this.entity.x, this.entity.y, this.target.x, this.target.y);
-
-        // Use abilities with reaction time delay
-        const now = Date.now() / 1000;
-        if (now - this.lastAbilityUse > this.abilityDelay * this.mods.reactionTime) {
-            if (dist < 60) {
-                this.tryUseAbility('primary', game);
-            }
-
-            if (dist < 150 && dist > 40) {
-                this.tryUseAbility('ability1', game);
-            }
-
-            // Use special abilities strategically
-            if (Math.random() < 0.25) {
-                // Pick ability based on situation
-                const healthPct = this.entity.health / this.entity.maxHealth;
-                if (healthPct > 0.5) {
-                    // Aggressive - use damage abilities
-                    this.tryUseAbility(Utils.randomPick(['ability3', 'ability4']), game);
-                } else {
-                    // Defensive - prefer mobility abilities
-                    this.tryUseAbility('ability4', game);
-                }
-            }
-
-            this.lastAbilityUse = now;
-        }
-
-        // Combat movement - strafe and close/open distance
-        if (dist > 60) {
-            this.moveToward(this.target.x, this.target.y, this.entity.speed * 0.6, game);
-        } else if (dist < 30) {
-            this.moveAway(this.target.x, this.target.y, this.entity.speed * 0.3, game);
-        } else {
-            // Strafe around target
-            const strafeAngle = this.entity.facingAngle + Math.PI / 2 * (Math.sin(Date.now() / 800) > 0 ? 1 : -1);
-            this.entity.vx = Math.cos(strafeAngle) * this.entity.speed * 0.4;
-            this.entity.vy = Math.sin(strafeAngle) * this.entity.speed * 0.4;
-        }
-    }
-
-    flee(dt, game) {
-        if (!this.target) {
-            this.setState(AIState.PATROL);
-            return;
-        }
-
-        const dist = this.getDistanceToTarget();
-
-        if (dist > 500) {
-            if (this.entity.sneaking) this.entity.toggleSneak();
-            this.setState(AIState.PATROL);
-            return;
-        }
-
-        this.moveAway(this.target.x, this.target.y, this.entity.speed, game);
-
-        // Use sneak when fleeing at distance
-        if (dist > 250 && !this.entity.sneaking) {
-            this.entity.toggleSneak();
-        }
-    }
-
-    feed(dt, game) {
-        if (!this.target || !this.target.isAlive) {
-            this.setState(AIState.PATROL);
-            return;
-        }
-
-        const dist = this.getDistanceToTarget();
-
-        if (dist < 50) {
-            // Attack wildlife
-            this.tryUseAbility('primary', game);
-            this.stop();
-        } else {
-            this.moveToward(this.target.x, this.target.y, this.entity.speed, game);
-        }
-
-        // Wildlife was killed - feed
-        if (!this.target.isAlive && this.target.foodValue) {
-            this.entity.feed(this.target.foodValue);
-            this.target = null;
-            this.setState(AIState.PATROL);
-        }
-    }
-
-    tryUseAbility(abilityKey, game) {
-        const ability = this.entity.abilities[abilityKey];
-        if (ability && ability.canUse(this.entity)) {
-            const target = this.target || {
-                x: this.entity.x + Math.cos(this.entity.facingAngle) * 100,
-                y: this.entity.y + Math.sin(this.entity.facingAngle) * 100
-            };
-            ability.use(this.entity, target, game);
-            return true;
-        }
-        return false;
-    }
-}
-
-/**
- * Hunter AI Controller
- */
 class HunterAI extends AIController {
-    constructor(entity, difficulty = 'normal') {
-        super(entity);
-        this.difficulty = difficulty;
-
-        const difficultyMods = {
-            easy: { accuracy: 0.5, reactionTime: 0.5, teamwork: 0.3 },
-            normal: { accuracy: 0.7, reactionTime: 0.3, teamwork: 0.5 },
-            hard: { accuracy: 0.9, reactionTime: 0.15, teamwork: 0.8 }
-        };
-
-        this.mods = difficultyMods[difficulty] || difficultyMods.normal;
-        this.role = entity.role || 'Damage Dealer';
-        this.lastAbilityUse = 0;
-        this.abilityDelay = 0.8;
-        this.groupUpTimer = 0;
+    constructor(e, game) {
+        super(e, game);
+        this.range = { assault: 330, trapper: 360, medic: 470, support: 240 }[e.typeId];
+        this.slot = ['assault', 'trapper', 'medic', 'support'].indexOf(e.typeId) * 1.57;
+        this.burst = 0;
+        e.aimError = 0.085 - this.skill * 0.05;
+        // Three or four perfect gunners would melt anything, so squadmates hit softer.
+        e.perk.damage = 0.17 + this.skill * 0.17;
     }
 
-    think(game) {
-        const monster = game.getMonster();
-        const allies = game.getAliveHunters().filter(h => h !== this.entity);
+    think() {
+        const g = this.game, e = this.entity, I = g.intel;
+        const t = I.target || g.monster;
+        const d = Utils.dist(e, t);
+        const visible = I.visible && t.isAlive;
+        const down = g.hunters.filter(h => h.isDowned && h.isAlive).sort((p, q) => Utils.dist(p, e) - Utils.dist(q, e))[0];
+        const rescuer = down && g.aliveHunters.filter(h => !h.isPlayer).sort((p, q) => Utils.dist(p, down) - (p.typeId === 'medic' ? 250 : 0) - Utils.dist(q, down) + (q.typeId === 'medic' ? 250 : 0))[0];
 
-        if (!monster || !monster.isAlive) {
-            this.setState(AIState.PATROL);
+        this.monster = t;
+        if (rescuer === e && !(visible && Utils.dist(t, down) < 160 && e.health < e.maxHealth * 0.3)) { this.mode = 'rescue'; this.goal = down; }
+        else if (visible && d < 900) this.mode = 'fight';
+        else if (g.time - I.time < 14) { this.mode = 'chase'; this.goal = I; }
+        else {
+            // Follow the freshest footprint nearby, otherwise sweep the map as a group.
+            let best = null;
+            for (const k of g.tracks) if (g.time - k.time < 70 && Utils.dist(k, e) < 620 && (!best || k.time > best.time)) best = k;
+            if (best) { this.mode = 'track'; this.goal = best; } else { this.mode = 'search'; this.goal = this.searchPoint(); }
+        }
+        if (this.mode === 'fight') this.useKit(t, d);
+        if (e.typeId === 'medic') this.support();
+        if (e.typeId === 'support') this.shieldAllies();
+    }
+
+    searchPoint() {
+        const g = this.game;
+        if (!g.sweep || Utils.dist(this.entity, g.sweep) < 220 || g.time - g.sweep.time > 40) {
+            // Bias towards the last known area so the hunt keeps pressure on.
+            const p = g.map.randomOpenPoint(g.rng) || g.map.relay, k = 0.5;
+            g.sweep = { x: Utils.lerp(p.x, g.intel.x, k), y: Utils.lerp(p.y, g.intel.y, k), time: g.time };
+        }
+        return g.sweep;
+    }
+
+    useKit(t, d) {
+        const g = this.game, e = this.entity, A = e.abilities, p = 0.05 + this.skill * 0.13, roll = () => Math.random() < p;
+        const real = t.decoyLife === undefined;
+        this.aimAt(t, 0.25);
+        const near = d < 700;
+        switch (e.typeId) {
+            case 'assault':
+                if (A.ability1.ready && near && roll()) g.useAbility(e, 'ability1');
+                else if (A.ability2.ready && near && roll()) g.useAbility(e, 'ability2');
+                else if (A.secondary.ready && d < 560 && roll()) g.useAbility(e, 'secondary');
+                break;
+            case 'trapper':
+                if (real && !g.dome && A.ability2.ready && d < 330 && Math.random() < 0.15 + this.skill * 0.3) g.useAbility(e, 'ability2');
+                else if (A.secondary.ready && near && roll()) g.useAbility(e, 'secondary');
+                else if (A.ability1.ready && d < 420 && roll()) g.useAbility(e, 'ability1');
+                break;
+            case 'support':
+                if (A.ability2.ready && d < 900 && (g.dome || t.rooted || roll())) { this.aimAt(t, 0.8); g.useAbility(e, 'ability2'); }
+                else if (A.ability1.ready && e.health < e.maxHealth * 0.35) g.useAbility(e, 'ability1');
+                break;
+        }
+    }
+
+    support() {
+        const g = this.game, e = this.entity, A = e.abilities;
+        const hurt = g.aliveHunters.filter(h => h.health < h.maxHealth * 0.75 && Utils.dist(h, e) < 340);
+        if (A.secondary.ready && (hurt.length > 1 || e.health < e.maxHealth * 0.5)) g.useAbility(e, 'secondary');
+        if (A.ability2.ready && g.downedNear(e, A.ability2.reach)) g.useAbility(e, 'ability2');
+        if (A.ability1.ready && g.aliveHunters.some(h => h !== e && h.health < h.maxHealth * 0.85 && Utils.dist(h, e) < A.ability1.reach)) g.useAbility(e, 'ability1');
+    }
+
+    shieldAllies() {
+        const g = this.game, e = this.entity, a = e.abilities.secondary;
+        if (a.ready && g.aliveHunters.some(h => g.time - h.lastHurt < 1 && h.health < h.maxHealth * 0.8 && Utils.dist(h, e) < a.reach)) g.useAbility(e, 'secondary');
+    }
+
+    act(dt) {
+        const g = this.game, e = this.entity, t = this.monster;
+        e.jet = false;
+        if (!this.mode) return;
+        if (this.mode === 'fight' && t) {
+            const d = Utils.dist(e, t);
+            // Fall back when hurt, but never leave the fight entirely.
+            const range = e.health < e.maxHealth * 0.35 ? this.range * 1.6 : this.range;
+            this.orbit(t, range);
+            this.fire(t, d, dt);
+            this.evade(t, d);
             return;
         }
-
-        const distToMonster = Utils.distance(this.entity.x, this.entity.y, monster.x, monster.y);
-        const healthPercent = this.entity.health / this.entity.maxHealth;
-
-        // Check if monster is visible (not sneaking)
-        const canSeeMonster = !monster.isInvisible();
-
-        // Role-specific behavior
-        switch (this.role) {
-            case 'Damage Dealer':
-                this.thinkAssault(monster, distToMonster, healthPercent, allies, game, canSeeMonster);
-                break;
-            case 'Control Specialist':
-                this.thinkTrapper(monster, distToMonster, healthPercent, allies, game, canSeeMonster);
-                break;
-            case 'Healer':
-                this.thinkMedic(monster, distToMonster, healthPercent, allies, game, canSeeMonster);
-                break;
-            case 'Buffer/Utility':
-                this.thinkSupport(monster, distToMonster, healthPercent, allies, game, canSeeMonster);
-                break;
-            default:
-                this.thinkAssault(monster, distToMonster, healthPercent, allies, game, canSeeMonster);
-        }
-    }
-
-    thinkAssault(monster, dist, health, allies, game, canSee) {
-        if (health < 0.25 && dist < 150) {
-            this.setState(AIState.FLEE);
-            this.target = monster;
-        } else if (canSee && dist < 350) {
-            this.setState(AIState.ATTACK);
-            this.target = monster;
-        } else if (canSee) {
-            this.setState(AIState.CHASE);
-            this.target = monster;
-        } else {
-            // Can't see monster - group up with team
-            this.groupWithTeam(allies, monster);
-        }
-    }
-
-    thinkTrapper(monster, dist, health, allies, game, canSee) {
-        if (health < 0.2) {
-            this.setState(AIState.FLEE);
-            this.target = monster;
-        } else if (canSee && dist < 300) {
-            this.setState(AIState.ATTACK);
-            this.target = monster;
-            // Try to deploy dome when monster is close
-            if (dist < 200 && !game.dome) {
-                this.tryUseAbility('ability2', game);
-            }
-        } else if (canSee) {
-            this.setState(AIState.CHASE);
-            this.target = monster;
-        } else {
-            this.groupWithTeam(allies, monster);
-        }
-    }
-
-    thinkMedic(monster, dist, health, allies, game, canSee) {
-        // Priority: heal injured allies
-        const injuredAlly = allies.find(a => a.health / a.maxHealth < 0.5);
-        const criticalAlly = allies.find(a => a.health / a.maxHealth < 0.25);
-
-        if (criticalAlly) {
-            this.setState(AIState.HEAL);
-            this.target = criticalAlly;
-        } else if (injuredAlly) {
-            this.setState(AIState.HEAL);
-            this.target = injuredAlly;
-        } else if (canSee && dist < 250) {
-            this.setState(AIState.ATTACK);
-            this.target = monster;
-        } else {
-            // Stay with team - medic should not be alone
-            this.setState(AIState.SUPPORT);
-            this.target = allies[0] || monster;
-        }
-    }
-
-    thinkSupport(monster, dist, health, allies, game, canSee) {
-        const targetedAlly = allies.find(a => a.health / a.maxHealth < 0.4);
-
-        if (targetedAlly && Math.random() < this.mods.teamwork) {
-            this.setState(AIState.SUPPORT);
-            this.target = targetedAlly;
-        } else if (canSee && dist < 300) {
-            this.setState(AIState.ATTACK);
-            this.target = monster;
-        } else if (canSee) {
-            this.setState(AIState.CHASE);
-            this.target = monster;
-        } else {
-            this.groupWithTeam(allies, monster);
-        }
-    }
-
-    groupWithTeam(allies, monster) {
-        // Find center of team
-        if (allies.length > 0) {
-            let avgX = 0, avgY = 0;
-            for (const ally of allies) {
-                avgX += ally.x;
-                avgY += ally.y;
-            }
-            avgX /= allies.length;
-            avgY /= allies.length;
-
-            const distToTeam = Utils.distance(this.entity.x, this.entity.y, avgX, avgY);
-            if (distToTeam > 150) {
-                this.setState(AIState.SUPPORT);
-                this.target = { x: avgX, y: avgY, isAlive: true };
-            } else {
-                // Move toward monster's last known position
-                this.setState(AIState.CHASE);
-                this.target = monster;
-            }
-        } else {
-            this.setState(AIState.CHASE);
-            this.target = monster;
-        }
-    }
-
-    executeState(dt, game) {
-        switch (this.state) {
-            case AIState.IDLE:
-                this.stop();
-                break;
-            case AIState.PATROL:
-                this.patrol(dt, game);
-                break;
-            case AIState.CHASE:
-                this.chase(dt, game);
-                break;
-            case AIState.ATTACK:
-                this.attackMonster(dt, game);
-                break;
-            case AIState.FLEE:
-                this.flee(dt, game);
-                break;
-            case AIState.SUPPORT:
-                this.support(dt, game);
-                break;
-            case AIState.HEAL:
-                this.heal(dt, game);
-                break;
-        }
-    }
-
-    patrol(dt, game) {
-        if (this.stateTimer > 1.5) {
-            const angle = Math.random() * Math.PI * 2;
-            const patrolX = this.entity.x + Math.cos(angle) * 200;
-            const patrolY = this.entity.y + Math.sin(angle) * 200;
-            this.moveToward(patrolX, patrolY, this.entity.speed * 0.3, game);
-            this.stateTimer = 0;
-        }
-    }
-
-    chase(dt, game) {
-        if (!this.target) {
-            this.setState(AIState.PATROL);
+        if (this.mode === 'rescue') {
+            if (Utils.dist(e, this.goal) < 55) this.halt(); else this.goTo(this.goal);
+            if (t && g.intel.visible) this.fire(t, Utils.dist(e, t), dt);
             return;
         }
-
-        const dist = this.getDistanceToTarget();
-        const optimalRange = this.getOptimalRange();
-
-        if (dist < optimalRange && this.target.isAlive !== false) {
-            this.setState(AIState.ATTACK);
-            return;
-        }
-
-        this.moveToward(this.target.x, this.target.y, this.entity.speed, game);
+        // Travel in a loose diamond around the goal, waiting for stragglers.
+        const spread = this.mode === 'track' ? 50 : 90, G = this.goal;
+        const p = { x: G.x + Math.cos(this.slot) * spread, y: G.y + Math.sin(this.slot) * spread };
+        const mates = g.aliveHunters, lead = mates.reduce((s, h) => s + Utils.dist(h, G), 0) / mates.length - Utils.dist(e, G);
+        const pace = lead > 260 ? 0.55 : 1;
+        if (Utils.dist(e, p) > 40) this.goTo(p, pace); else this.halt();
+        if (this.mode === 'chase' && e.fuel > 85 && Utils.dist(e, G) > 700 && Math.random() < 0.02) g.dash(e, e.mx, e.my);
+        // Defend against aggressive wildlife.
+        const w = g.entities.find(o => o.elite && o.isAlive && o.threat && Utils.dist(o, e) < 320);
+        if (w) this.fire(w, Utils.dist(w, e), dt);
     }
 
-    attackMonster(dt, game) {
-        if (!this.target || (this.target.isAlive !== undefined && !this.target.isAlive)) {
-            this.setState(AIState.PATROL);
-            return;
-        }
-
-        const dist = this.getDistanceToTarget();
-        const optimalRange = this.getOptimalRange();
-
-        // Face target
-        this.entity.facingAngle = Utils.angle(this.entity.x, this.entity.y, this.target.x, this.target.y);
-
-        // Use abilities
-        const now = Date.now() / 1000;
-        if (now - this.lastAbilityUse > this.abilityDelay) {
-            // Primary attack with accuracy check
-            if (Math.random() < this.mods.accuracy) {
-                this.tryUseAbility('primary', game);
-            }
-
-            // Secondary abilities less often
-            if (Math.random() < 0.15) {
-                this.tryUseAbility('secondary', game);
-            }
-            if (Math.random() < 0.08) {
-                this.tryUseAbility('ability1', game);
-            }
-            if (Math.random() < 0.05) {
-                this.tryUseAbility('ability2', game);
-            }
-
-            this.lastAbilityUse = now;
-        }
-
-        // Maintain optimal range with strafing
-        if (dist > optimalRange + 50) {
-            this.moveToward(this.target.x, this.target.y, this.entity.speed * 0.6, game);
-        } else if (dist < optimalRange - 50) {
-            this.moveAway(this.target.x, this.target.y, this.entity.speed * 0.5, game);
-        } else {
-            // Strafe
-            const time = Date.now() / 1000;
-            const strafeDir = Math.sin(time * 2 + this.entity.id.charCodeAt(0)) > 0 ? 1 : -1;
-            const strafeAngle = this.entity.facingAngle + (Math.PI / 2) * strafeDir;
-            this.entity.vx = Math.cos(strafeAngle) * this.entity.speed * 0.35;
-            this.entity.vy = Math.sin(strafeAngle) * this.entity.speed * 0.35;
-        }
-
-        // Use jetpack dodge when monster is too close (reactive)
-        if (dist < 60 && this.entity.jetpackFuel >= 25 && this.entity.dodgeCooldown <= 0) {
-            const awayAngle = Utils.angle(this.target.x, this.target.y, this.entity.x, this.entity.y);
-            this.entity.jetpackBoost(Math.cos(awayAngle), Math.sin(awayAngle));
-        }
+    fire(t, d, dt) {
+        const e = this.entity, a = e.abilities.primary;
+        this.burst -= dt;
+        if (this.burst < -(0.75 - this.skill * 0.45)) this.burst = 0.8 + Math.random() * 1.2;
+        if (this.burst < 0 || d > a.reach * 0.8 || !a.ready) return;
+        this.aimAt(t, d / 2600);
+        if (Math.random() < 0.55 + this.skill * 0.45) this.game.useAbility(e, 'primary');
     }
 
-    flee(dt, game) {
-        if (!this.target) {
-            this.setState(AIState.PATROL);
-            return;
+    evade(t, d) {
+        const g = this.game, e = this.entity;
+        const danger = (t.action && ['cast', 'charge', 'roll', 'leap'].includes(t.action.type) && d < 420) || d < t.radius + 75;
+        const zone = g.zones.find(z => z.owner.team === 'monster' && ['storm', 'lava', 'vortex'].includes(z.kind) && Utils.dist(z, e) < z.radius);
+        if (zone) this.go(Math.atan2(e.y - zone.y, e.x - zone.x), 1);
+        if ((danger || zone) && e.fuel > 45 && Math.random() < 0.012 + this.skill * 0.03) {
+            const a = Math.atan2(e.y - t.y, e.x - t.x) + this.strafe * 0.8;
+            g.dash(e, Math.cos(a), Math.sin(a));
         }
-
-        const dist = this.getDistanceToTarget();
-
-        if (dist > 350) {
-            this.setState(AIState.CHASE);
-            return;
-        }
-
-        this.moveAway(this.target.x, this.target.y, this.entity.speed, game);
-
-        // Dodge boost while fleeing
-        if (dist < 120 && this.entity.jetpackFuel >= 25 && this.entity.dodgeCooldown <= 0) {
-            const awayAngle = Utils.angle(this.target.x, this.target.y, this.entity.x, this.entity.y);
-            this.entity.jetpackBoost(Math.cos(awayAngle), Math.sin(awayAngle));
-        }
-    }
-
-    support(dt, game) {
-        if (!this.target || (this.target.isAlive !== undefined && !this.target.isAlive)) {
-            this.setState(AIState.PATROL);
-            return;
-        }
-
-        const dist = this.getDistanceToTarget();
-
-        // Stay near ally
-        if (dist > 120) {
-            this.moveToward(this.target.x, this.target.y, this.entity.speed * 0.6, game);
-        } else {
-            // Use shield on ally
-            this.tryUseAbility('secondary', game);
-            // Use cloak if available
-            if (Math.random() < 0.05) {
-                this.tryUseAbility('ability1', game);
-            }
-        }
-
-        // Also attack monster if nearby
-        const monster = game.getMonster();
-        if (monster && monster.isAlive) {
-            const monsterDist = Utils.distance(this.entity.x, this.entity.y, monster.x, monster.y);
-            if (monsterDist < 250) {
-                this.entity.facingAngle = Utils.angle(this.entity.x, this.entity.y, monster.x, monster.y);
-                this.tryUseAbility('primary', game);
-            }
-        }
-    }
-
-    heal(dt, game) {
-        if (!this.target || !this.target.isAlive || this.target.health >= this.target.maxHealth * 0.85) {
-            this.setState(AIState.PATROL);
-            return;
-        }
-
-        const dist = this.getDistanceToTarget();
-
-        if (dist > 120) {
-            this.moveToward(this.target.x, this.target.y, this.entity.speed, game);
-        } else {
-            // Use healing abilities
-            this.tryUseAbility('ability1', game); // Heal beam
-            this.tryUseAbility('secondary', game); // Heal burst
-
-            // Light movement to stay near target
-            if (dist > 80) {
-                this.moveToward(this.target.x, this.target.y, this.entity.speed * 0.3, game);
-            } else {
-                this.stop();
-            }
-        }
-    }
-
-    getOptimalRange() {
-        switch (this.role) {
-            case 'Damage Dealer':
-                return 200;
-            case 'Control Specialist':
-                return 180;
-            case 'Healer':
-                return 220;
-            case 'Buffer/Utility':
-                return 150;
-            default:
-                return 180;
-        }
-    }
-
-    tryUseAbility(abilityKey, game) {
-        const ability = this.entity.abilities[abilityKey];
-        if (ability && ability.canUse(this.entity)) {
-            const target = this.target || {
-                x: this.entity.x + Math.cos(this.entity.facingAngle) * 100,
-                y: this.entity.y + Math.sin(this.entity.facingAngle) * 100
-            };
-            ability.use(this.entity, target, game);
-            return true;
-        }
-        return false;
     }
 }
 
-// Export
-window.AIState = AIState;
-window.AIController = AIController;
-window.MonsterAI = MonsterAI;
-window.HunterAI = HunterAI;
+class MonsterAI extends AIController {
+    think() {
+        const g = this.game, m = this.entity;
+        const hunters = g.aliveHunters.filter(h => !h.invisible).sort((p, q) => Utils.dist(p, m) - Utils.dist(q, m));
+        const near = hunters[0], d = near ? Utils.dist(near, m) : 9999;
+        const hp = m.health / m.maxHealth, armour = m.plate / m.maxPlate, crowd = hunters.filter(h => Utils.dist(h, m) < 600).length;
+        const trapped = g.dome && g.dome.inside.has(m.id);
+        this.near = near; this.dist = d;
+        if (this.boldness === undefined) this.boldness = 0.35 + Math.random() * 0.3 + this.skill * 0.15;
+
+        const ready = Object.entries(m.abilities).filter(([k, a]) => k !== 'primary' && a.ready).length;
+        const strength = hp * 0.6 + armour * 0.5 + ready * 0.08 + (m.stage - 1) * 0.28 - crowd * 0.09;
+
+        if (m.evolving > 0) { this.mode = 'evolve'; return; }
+        if (m.canEvolve && d > 950 && !g.intel.visible) { g.startEvolution(m); this.spendPoints(); return; }
+        if (trapped || (d < 260 && strength > this.boldness)) this.mode = 'fight';
+        else if (this.mode === 'fight' && strength > this.boldness - 0.3 && d < 800) this.mode = 'fight';
+        else if (d < 850 && strength > this.boldness + 0.12 + (m.stage === 1 ? 0.3 : 0)) this.mode = 'fight';
+        else if (d < 800 || (m.canEvolve && d < 1100)) this.mode = 'flee';
+        else if (m.stage === 3 && armour > 0.6) this.mode = 'relay';
+        else this.mode = 'hunt';
+
+        // Pick on the weakest hunter within easy reach.
+        if (near) this.prey = hunters.filter(h => Utils.dist(h, m) < d + 180).sort((p, q) => p.health - q.health)[0];
+        if (this.mode === 'fight' && this.prey) this.useKit(this.prey, Utils.dist(this.prey, m), crowd);
+        if (this.mode === 'hunt') {
+            const food = g.entities.filter(e => e.kind === 'wildlife' && Utils.dist(e, m) < 1700 && (e.isAlive ? !e.elite || m.stage > 1 && hp > 0.7 : e.eaten < 1));
+            const score = e => Utils.dist(e, m) / (0.6 + e.food / 40) - (e.isAlive ? 0 : 400);
+            this.food = food.sort((p, q) => score(p) - score(q))[0];
+        }
+        g.setSneak(m, this.mode === 'flee' && d > 420 && !g.intel.visible && m.stage < 3);
+    }
+
+    spendPoints() { spendPointsRandomly(this.entity); }
+
+    useKit(t, d, crowd) {
+        const g = this.game, m = this.entity, A = m.abilities;
+        if (Math.random() > 0.16 + this.skill * 0.3) return;
+        this.aimAt(t, 0.35);
+        const options = [];
+        const want = (k, ok) => { if (A[k].ready && ok) options.push(k); };
+        switch (m.typeId) {
+            case 'goliath':
+                want('ability1', d > 220 && d < 1000); want('ability2', d > 180 && d < 720); want('ability3', d < 270); want('ability4', d > 150 && d < 600); break;
+            case 'kraken':
+                want('ability1', d < 800); want('ability2', d < 950); want('ability3', d < 210); want('ability4', d < 850 && (crowd > 1 || A.ability2.ready)); break;
+            case 'wraith':
+                want('ability1', d > 120 && d < 700); want('ability2', d > 200 && d < 740); want('ability3', d < 180); want('ability4', m.health < m.maxHealth * 0.5); break;
+            case 'behemoth':
+                want('ability1', d < 950); want('ability2', crowd > 2 && d < 500); want('ability3', d > 180 && d < 760); want('ability4', d > 150 && d < 800); break;
+        }
+        if (options.length) g.useAbility(m, options[Math.floor(Math.random() * options.length)]);
+    }
+
+    act() {
+        const g = this.game, m = this.entity;
+        switch (this.mode) {
+            case 'evolve': this.halt(); break;
+            case 'fight': {
+                const t = this.prey;
+                if (!t || t.isDowned || !t.isAlive) { this.halt(); break; }
+                const d = Utils.dist(t, m), ranged = m.typeId === 'kraken';
+                this.aimAt(t, ranged ? d / 1150 * 0.8 : 0.1);
+                if (ranged) this.orbit(t, 460, 0.8);
+                else if (d > m.radius + t.radius + 22) this.goTo(t);
+                else this.halt();
+                const a = m.abilities.primary;
+                if (a.ready && d < (ranged ? 1000 : a.reach + t.radius + 26) && Math.random() < 0.25 + this.skill * 0.5) g.useAbility(m, 'primary');
+                if (!ranged && d > 330 && m.fuel > 60 && Math.random() < 0.03) g.dash(m, t.x - m.x, t.y - m.y);
+                break;
+            }
+            case 'flee': {
+                if (!this.near) { this.mode = 'hunt'; break; }
+                // Run from the pack's centre, curving back towards the middle near the map edge.
+                const hs = g.aliveHunters, cx = hs.reduce((s, h) => s + h.x, 0) / hs.length, cy = hs.reduce((s, h) => s + h.y, 0) / hs.length;
+                let vx = (m.x - cx) / 400, vy = (m.y - cy) / 400;
+                const l = Math.hypot(vx, vy) || 1, mid = g.map.size / 2, edge = Math.max(Math.abs(m.x - mid), Math.abs(m.y - mid)) / mid;
+                vx /= l; vy /= l;
+                if (edge > 0.6) { const k = (edge - 0.6) * 4; vx += ((mid - m.x) / mid) * k; vy += ((mid - m.y) / mid) * k; }
+                this.go(Math.atan2(vy, vx));
+                if (this.dist < 520 && m.fuel > 40 && Math.random() < 0.04) g.dash(m, m.mx, m.my);
+                break;
+            }
+            case 'relay': {
+                const R = g.relay, d = Utils.dist(R, m), ranged = m.typeId === 'kraken';
+                m.aim = { x: R.x, y: R.y, z: R.z + 50 };
+                if (d > (ranged ? 420 : R.radius + m.radius + 18)) this.goTo(R); else this.halt();
+                if (d < (ranged ? 600 : R.radius + m.radius + 60) && m.abilities.primary.ready) g.useAbility(m, 'primary');
+                break;
+            }
+            default: {
+                const f = this.food;
+                if (!f || f.remove) { if (Math.random() < 0.01) this.wander += Math.random() * 2 - 1; this.go(this.wander, 0.8); break; }
+                const d = Utils.dist(f, m), reach = m.radius + f.radius + 14;
+                if (d > reach) this.goTo(f); else this.halt();
+                if (f.isAlive) {
+                    this.aimAt(f, 0.1);
+                    const a = m.abilities.primary;
+                    if (a.ready && d < (m.typeId === 'kraken' ? 420 : a.reach + f.radius)) g.useAbility(m, 'primary');
+                    if (d > 200 && d < 420 && m.fuel > 80 && Math.random() < 0.02) g.dash(m, f.x - m.x, f.y - m.y);
+                }
+            }
+        }
+    }
+}
+
+function spendPointsRandomly(m) {
+    const list = Object.values(m.abilities);
+    // Points arrive when the cocoon opens, so allow for the ones on the way.
+    let budget = m.points || 3;
+    while (budget > 0 && list.some(a => a.level < a.maxLevel)) if (list[Math.floor(Math.random() * list.length)].upgrade()) budget--;
+    m.aiPointsSpent = true;
+}
