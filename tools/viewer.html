@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#223}</style><canvas id="c"></canvas>
+<script src="../vendor/three.min.js"></script><script src="../js/utils.js"></script><script src="../js/map.js"></script><script src="../js/abilities.js"></script><script src="../js/characters.js"></script>
+<script src="../js/render/shaders.js"></script><script src="../js/render/sculpt.js"></script><script src="../js/render/models.js"></script>
+<script>
+// Development model viewer: viewer.html?ids=cindermaw,stormveil&action=attack&t=0.4&speed=5&yaw=0.6
+const q=new URLSearchParams(location.search),ids=(q.get('ids')||'cindermaw,stormveil,duskreaver,cragback').split(',');
+const r=new THREE.WebGLRenderer({canvas:c,antialias:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;
+loadNoise();
+const s=new THREE.Scene();s.background=new THREE.Color(0x26343c);const sun=new THREE.DirectionalLight(0xffcf9a,4);sun.position.set(-4,6,7);sun.castShadow=true;sun.shadow.camera.left=-15;sun.shadow.camera.right=15;sun.shadow.camera.top=15;sun.shadow.camera.bottom=-5;s.add(sun,new THREE.HemisphereLight(0x9fc8e0,0x3a3028,1.6));
+const back=new THREE.DirectionalLight(0x70b8ff,2.5);back.position.set(5,5,-6);s.add(back);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(40,40).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x39423c}));floor.receiveShadow=true;s.add(floor);
+const gap=+q.get('gap')||5.4,cam=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,.1,100);const H=+q.get('h')||2.4,D=+q.get('d')||19;cam.position.set(0,H+D*.12,D);cam.lookAt(0,H,0);
+const t0=performance.now();let info=[];
+ids.forEach((id,i)=>{const a=performance.now(),g=createRig(id);info.push(id+' '+Math.round(performance.now()-a)+'ms '+g.mesh.geometry.index.count/3+'t');g.root.position.x=(i-(ids.length-1)/2)*gap;g.root.rotation.y=+(q.get('yaw')??.5);s.add(g.root);
+for(let k=0;k<60;k++)Animate.run(g,{speed:+q.get('speed')||0,fwd:1,side:0,aimPitch:0,grounded:q.get('air')!=='1',vz:0,time:1+k/60,action:q.get('action'),t:+q.get('t')||0,dead:q.get('dead')==='1',down:q.get('down')==='1',evolving:q.get('evo')==='1',sneak:q.get('sneak')==='1',recoil:0},1/60)});
+r.render(s,cam);document.title=info.join(' | ');window.done=true;
+</script>
