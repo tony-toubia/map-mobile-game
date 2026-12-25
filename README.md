@@ -56,6 +56,6 @@ node tools/simulate.js 14 normal   # AI-only matches: win rates, length, downs
 ```
 
 Balance lives in `js/abilities.js`, `js/characters.js` (`power` per monster) and `DAMAGE_SCALE` in `js/game.js`.
-`tools/viewer.html?ids=goliath,assault&action=roar&t=0.5` poses any model.
+`tools/viewer.html?ids=cindermaw,assault&action=roar&t=0.5` poses any model.
 
 Three.js r160 is bundled in `vendor/` under the MIT licence.

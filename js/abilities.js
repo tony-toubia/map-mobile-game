@@ -69,7 +69,7 @@ const HunterAbilities = {
 };
 
 const MonsterAbilities = {
-    goliath: {
+    cindermaw: {
         primary: { id: 'claw', name: 'Claw Strike', short: 'Claw', description: 'Sweeping melee blows.', target: 'aim', cooldown: 0.7, damage: 12, range: 74, cast: (g, u, t, a) => g.melee(u, a, 1.1) },
         ability1: { id: 'rock_throw', name: 'Rock Throw', short: 'Boulder', description: 'Tears up a boulder and hurls it.', target: 'ground', cooldown: 10, damage: 28, range: 1100, radius: 120,
             cast: (g, u, t, a) => g.lob(u, t, { kind: 'boulder', damage: a.power, blast: a.radius, r: 22, color: 0x9a8870 }) },
@@ -80,7 +80,7 @@ const MonsterAbilities = {
         ability4: { id: 'charge', name: 'Charge', short: 'Charge', description: 'Tramples through anything in the way.', target: 'aim', cooldown: 16, damage: 18, range: 700,
             cast: (g, u, t, a) => g.rush(u, t, { kind: 'charge', speed: 900, dist: a.reach, damage: a.power, knock: 420 }) }
     },
-    kraken: {
+    stormveil: {
         primary: { id: 'bolt', name: 'Lightning Bolt', short: 'Bolt', description: 'Ranged bolt of electricity.', target: 'aim', cooldown: 0.9, damage: 10, range: 1200,
             cast: (g, u, t, a) => g.shoot(u, t, { kind: 'orb', damage: a.power, speed: 1150, range: a.reach, r: 13, color: 0x5fe8ff }) },
         ability1: { id: 'banshee_mines', name: 'Banshee Mines', short: 'Mines', description: 'Three mines that hunt down hunters.', target: 'self', cooldown: 12, damage: 16, duration: 10,
@@ -92,7 +92,7 @@ const MonsterAbilities = {
         ability4: { id: 'vortex', name: 'Vortex', short: 'Vortex', description: 'Drags hunters into one spot.', target: 'ground', cooldown: 20, damage: 0, range: 900, radius: 330, duration: 2.5,
             cast: (g, u, t, a) => g.vortex(u, t, a) }
     },
-    wraith: {
+    duskreaver: {
         primary: { id: 'slash', name: 'Scythe Slash', short: 'Slash', description: 'Rapid slashes.', target: 'aim', cooldown: 0.5, damage: 10, range: 66, cast: (g, u, t, a) => g.melee(u, a, 1.0) },
         ability1: { id: 'warp_blast', name: 'Warp Blast', short: 'Warp', description: 'Teleports and detonates on arrival.', target: 'ground', cooldown: 8, damage: 30, range: 720, radius: 150,
             cast: (g, u, t, a) => g.warp(u, t, a) },
@@ -103,7 +103,7 @@ const MonsterAbilities = {
         ability4: { id: 'decoy', name: 'Decoy', short: 'Decoy', description: 'Sends out a double while you vanish.', target: 'self', cooldown: 28, duration: 4,
             cast: (g, u, t, a) => g.decoy(u, a) }
     },
-    behemoth: {
+    cragback: {
         primary: { id: 'smash', name: 'Heavy Smash', short: 'Smash', description: 'Slow, brutal blows.', target: 'aim', cooldown: 1.1, damage: 18, range: 86, cast: (g, u, t, a) => g.melee(u, a, 1.3) },
         ability1: { id: 'lava_bomb', name: 'Lava Bomb', short: 'Lava', description: 'Leaves a burning pool.', target: 'ground', cooldown: 12, damage: 24, range: 1000, radius: 130, duration: 4,
             cast: (g, u, t, a) => g.lob(u, t, { kind: 'lava', damage: a.power, blast: a.radius, r: 18, color: 0xff5a1a, pool: a.time }) },

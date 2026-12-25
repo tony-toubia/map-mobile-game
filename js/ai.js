@@ -234,13 +234,13 @@ class MonsterAI extends AIController {
         const options = [];
         const want = (k, ok) => { if (A[k].ready && ok) options.push(k); };
         switch (m.typeId) {
-            case 'goliath':
+            case 'cindermaw':
                 want('ability1', d > 220 && d < 1000); want('ability2', d > 180 && d < 720); want('ability3', d < 270); want('ability4', d > 150 && d < 600); break;
-            case 'kraken':
+            case 'stormveil':
                 want('ability1', d < 800); want('ability2', d < 950); want('ability3', d < 210); want('ability4', d < 850 && (crowd > 1 || A.ability2.ready)); break;
-            case 'wraith':
+            case 'duskreaver':
                 want('ability1', d > 120 && d < 700); want('ability2', d > 200 && d < 740); want('ability3', d < 180); want('ability4', m.health < m.maxHealth * 0.5); break;
-            case 'behemoth':
+            case 'cragback':
                 want('ability1', d < 950); want('ability2', crowd > 2 && d < 500); want('ability3', d > 180 && d < 760); want('ability4', d > 150 && d < 800); break;
         }
         if (options.length) g.useAbility(m, options[Math.floor(Math.random() * options.length)]);
@@ -253,7 +253,7 @@ class MonsterAI extends AIController {
             case 'fight': {
                 const t = this.prey;
                 if (!t || t.isDowned || !t.isAlive) { this.halt(); break; }
-                const d = Utils.dist(t, m), ranged = m.typeId === 'kraken';
+                const d = Utils.dist(t, m), ranged = m.typeId === 'stormveil';
                 this.aimAt(t, ranged ? d / 1150 * 0.8 : 0.1);
                 if (ranged) this.orbit(t, 460, 0.8);
                 else if (d > m.radius + t.radius + 22) this.goTo(t);
@@ -276,7 +276,7 @@ class MonsterAI extends AIController {
                 break;
             }
             case 'relay': {
-                const R = g.relay, d = Utils.dist(R, m), ranged = m.typeId === 'kraken';
+                const R = g.relay, d = Utils.dist(R, m), ranged = m.typeId === 'stormveil';
                 m.aim = { x: R.x, y: R.y, z: R.z + 50 };
                 if (d > (ranged ? 420 : R.radius + m.radius + 18)) this.goTo(R); else this.halt();
                 if (d < (ranged ? 600 : R.radius + m.radius + 60) && m.abilities.primary.ready) g.useAbility(m, 'primary');
@@ -290,7 +290,7 @@ class MonsterAI extends AIController {
                 if (f.isAlive) {
                     this.aimAt(f, 0.1);
                     const a = m.abilities.primary;
-                    if (a.ready && d < (m.typeId === 'kraken' ? 420 : a.reach + f.radius)) g.useAbility(m, 'primary');
+                    if (a.ready && d < (m.typeId === 'stormveil' ? 420 : a.reach + f.radius)) g.useAbility(m, 'primary');
                     if (d > 200 && d < 420 && m.fuel > 80 && Math.random() < 0.02) g.dash(m, f.x - m.x, f.y - m.y);
                 }
             }

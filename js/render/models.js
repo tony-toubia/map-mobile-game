@@ -68,7 +68,7 @@ const Models = {
 
     defs: {
         // ------------------------------------------------------------ monsters
-        goliath() {
+        cindermaw() {
             const hide = 0x5a3a30, dark = 0x2b1b1a, belly = 0x8a5a44, bone = 0xc9b18c;
             const s = new Sculpt({
                 hips: [null, 0, 1.95, -0.05], spine: ['hips', 0, 2.45, 0.02], chest: ['spine', 0, 3.05, 0.22], neck: ['chest', 0, 3.62, 0.72], head: ['neck', 0, 3.72, 1.08], jaw: ['head', 0, 3.58, 1.12],
@@ -123,7 +123,7 @@ const Models = {
             ]);
         },
 
-        kraken() {
+        stormveil() {
             const skin = 0x23405e, dark = 0x101f33, pale = 0x6d9db0;
             const bones = { hips: [null, 0, 2.3, 0], spine: ['hips', 0, 2.8, 0], chest: ['spine', 0, 3.3, 0.12], neck: ['chest', 0, 3.75, 0.35], head: ['neck', 0, 4.0, 0.6], jaw: ['head', 0, 3.85, 0.7] };
             const shapes = [
@@ -159,7 +159,7 @@ const Models = {
             return s.addHard(parts);
         },
 
-        wraith() {
+        duskreaver() {
             const skin = 0x4a3a5c, dark = 0x1d1428, pale = 0x9c86a8, blade = 0xd9c8e8;
             const s = new Sculpt({
                 hips: [null, 0, 2.0, -0.1], spine: ['hips', 0, 2.5, -0.05], chest: ['spine', 0, 3.0, 0.08], neck: ['chest', 0, 3.4, 0.3], head: ['neck', 0, 3.62, 0.52], jaw: ['head', 0, 3.5, 0.55],
@@ -194,7 +194,7 @@ const Models = {
             ])]);
         },
 
-        behemoth() {
+        cragback() {
             const hide = 0x5c5046, rock = 0x6f655a, belly = 0x8c6a4c, dark = 0x322a26;
             const bones = { hips: [null, 0, 2.1, -0.9], spine: ['hips', 0, 2.5, -0.1], chest: ['spine', 0, 2.4, 0.8], neck: ['chest', 0, 2.1, 1.6], head: ['neck', 0, 1.95, 2.1], jaw: ['head', 0, 1.7, 2.1], tail1: ['hips', 0, 1.9, -1.9], tail2: ['tail1', 0, 1.6, -2.6] };
             const legs = [];
@@ -470,10 +470,10 @@ const Animate = {
     }
 };
 
-const PLANS = { goliath: 'biped', kraken: 'floater', wraith: 'floater', behemoth: 'quad', tyrant: 'lizard' };
+const PLANS = { cindermaw: 'biped', stormveil: 'floater', duskreaver: 'floater', cragback: 'quad', tyrant: 'lizard' };
 const MATERIALS = {
-    goliath: { glow: 0xff4a12, rough: 0.7, bump: 0.1, detail: 0.75, scales: 0.75 }, kraken: { glow: 0x35c8ff, rough: 0.34, bump: 0.05, detail: 0.9, scales: 0.35 },
-    wraith: { glow: 0xb040ff, rough: 0.45, bump: 0.05, detail: 1.1, scales: 0.3 }, behemoth: { glow: 0xff7a18, rough: 0.85, bump: 0.12, detail: 0.6, scales: 0.6 },
+    cindermaw: { glow: 0xff4a12, rough: 0.7, bump: 0.1, detail: 0.75, scales: 0.75 }, stormveil: { glow: 0x35c8ff, rough: 0.34, bump: 0.05, detail: 0.9, scales: 0.35 },
+    duskreaver: { glow: 0xb040ff, rough: 0.45, bump: 0.05, detail: 1.1, scales: 0.3 }, cragback: { glow: 0xff7a18, rough: 0.85, bump: 0.12, detail: 0.6, scales: 0.6 },
     small: { glow: 0xffa840, detail: 2.4, bump: 0.02, scales: 0.5 }, medium: { glow: 0xffd080, detail: 1.6, bump: 0.02, scales: 0.15 }, large: { glow: 0xffc050, detail: 1.0, bump: 0.06, scales: 0.6 },
     tyrant: { glow: 0xff4020, detail: 1.1, bump: 0.05, scales: 0.7 }, mammoth: { glow: 0x7a78ff, detail: 0.8, bump: 0.07, scales: 0.3 }, sloth: { glow: 0x40e080, detail: 0.9, bump: 0.06, scales: 0.4 }
 };
@@ -486,7 +486,7 @@ function createRig(id, hunterColor) {
     root.add(mesh);
     const rig = {
         id, root, mesh, bones, mat, u: mat.userData.u, plan: hunter ? 'hunter' : PLANS[id] || 'quad', seed: Math.random() * 10, size: 1, swing: 0, phase: Math.random() * 6,
-        stride: id === 'behemoth' ? 2.4 : { small: 0.35, medium: 1, large: 1, mammoth: 2, sloth: 1.4 }[id] || 1, heavy: id === 'behemoth', wild: id in WildlifeTypes, onStep: null, lastS: 0,
+        stride: id === 'cragback' ? 2.4 : { small: 0.35, medium: 1, large: 1, mammoth: 2, sloth: 1.4 }[id] || 1, heavy: id === 'cragback', wild: id in WildlifeTypes, onStep: null, lastS: 0,
         stepEvent(s, mv) { if (mv > 0.15 && this.onStep && (s > 0) !== (this.lastS > 0)) this.onStep(s > 0 ? 1 : -1, mv); this.lastS = s; },
         dispose() { mat.dispose(); mesh.skeleton.dispose(); }
     };

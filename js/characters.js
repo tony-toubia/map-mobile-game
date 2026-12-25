@@ -132,19 +132,19 @@ const HunterClasses = {
 
 // power: damage multiplier that makes one monster a match for four hunters.
 const MonsterTypes = {
-    goliath: { id: 'goliath', name: 'Goliath', role: 'Brawler', power: 2.3, color: 0xff5a2a, difficulty: 1,
+    cindermaw: { id: 'cindermaw', name: 'Cindermaw', role: 'Brawler', power: 2.3, color: 0xff5a2a, difficulty: 1,
         description: 'Armoured brute with molten blood. Leap in, breathe fire and trample whoever is left.',
         stats: { maxHealth: 500, speed: 150, armor: 20, radius: 35, height: 92 },
         growth: { health: 1.3, damage: 1.25, armor: 1.15, speed: 1.05, size: 1.18 } },
-    kraken: { id: 'kraken', name: 'Kraken', role: 'Ranged', power: 2.6, color: 0x4fd8ff, difficulty: 2, flies: true,
+    stormveil: { id: 'stormveil', name: 'Stormveil', role: 'Ranged', power: 2.6, color: 0x4fd8ff, difficulty: 2, flies: true,
         description: 'Storm-caller that floats above the fight and kills from a distance.',
         stats: { maxHealth: 400, speed: 165, armor: 10, radius: 30, height: 96 },
         growth: { health: 1.25, damage: 1.3, armor: 1.1, speed: 1.08, size: 1.15 } },
-    wraith: { id: 'wraith', name: 'Wraith', role: 'Assassin', power: 1.15, color: 0xc95cff, difficulty: 3, flies: true,
+    duskreaver: { id: 'duskreaver', name: 'Duskreaver', role: 'Assassin', power: 1.15, color: 0xc95cff, difficulty: 3, flies: true,
         description: 'Fragile and fast. Warp in, take one hunter apart and vanish.',
         stats: { maxHealth: 350, speed: 182, armor: 5, radius: 26, height: 84 },
         growth: { health: 1.2, damage: 1.25, armor: 1.1, speed: 1.1, size: 1.14 } },
-    behemoth: { id: 'behemoth', name: 'Behemoth', role: 'Tank', power: 3.1, color: 0xffa02e, difficulty: 2,
+    cragback: { id: 'cragback', name: 'Cragback', role: 'Tank', power: 3.1, color: 0xffa02e, difficulty: 2,
         description: 'A walking landslide. Wall off the squad, drag one out and flatten them.',
         stats: { maxHealth: 700, speed: 128, armor: 30, radius: 45, height: 96 },
         growth: { health: 1.35, damage: 1.2, armor: 1.2, speed: 1.03, size: 1.18 } }

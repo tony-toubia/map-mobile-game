@@ -16,7 +16,7 @@ const PERKS = [
 
 class UI {
     constructor(app) {
-        this.app = app; this.side = 'hunter'; this.pick = { hunter: 'assault', monster: 'goliath' }; this.screen = 'menu';
+        this.app = app; this.side = 'hunter'; this.pick = { hunter: 'assault', monster: 'cindermaw' }; this.screen = 'menu';
         this.overlay = $('overlay'); this.o = this.overlay.getContext('2d'); this.mini = $('minimap').getContext('2d');
         this.numbers = []; this.hits = []; this.cache = {};
         document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { Sound.start(); Sound.play('click'); this.show(b.dataset.go); }));

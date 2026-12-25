@@ -12,7 +12,7 @@ class App {
 
     /** A real, slowly orbiting map behind the main menu. */
     async backdrop() {
-        const g = new Game({ role: 'monster', characterId: 'goliath', seed: 20, autoplay: true });
+        const g = new Game({ role: 'monster', characterId: 'cindermaw', seed: 20, autoplay: true });
         g.entities = g.entities.filter(e => e.kind === 'wildlife'); this.menuGame = g;
         const token = (this.loadToken = {}); await this.view.load(g, () => {});
         if (this.loadToken === token) { this.view.mode = 'menu'; this.ready = true; document.body.classList.add('ready'); }

@@ -24,5 +24,5 @@ for (const id of only ? [only] : []) {
         if (g.over.winner === 'monster') wins++;
         time += g.time; stages[g.monster.stage - 1]++; reasons[g.over.reason] = (reasons[g.over.reason] || 0) + 1;
     }
-    console.log(`${id.padEnd(9)} monster wins ${wins}/${n}  avg ${(time / n / 60).toFixed(1)} min  seen ${(engaged / time * 100).toFixed(0)}%  downs ${(downs / n).toFixed(1)}  final stage ${stages.join('/')}  ${JSON.stringify(reasons)}`);
+    console.log(`${id.padEnd(10)} monster wins ${wins}/${n}  avg ${(time / n / 60).toFixed(1)} min  seen ${(engaged / time * 100).toFixed(0)}%  downs ${(downs / n).toFixed(1)}  final stage ${stages.join('/')}  ${JSON.stringify(reasons)}`);
 }

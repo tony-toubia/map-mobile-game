@@ -2,8 +2,8 @@
 <script src="../vendor/three.min.js"></script><script src="../js/utils.js"></script><script src="../js/map.js"></script><script src="../js/abilities.js"></script><script src="../js/characters.js"></script>
 <script src="../js/render/shaders.js"></script><script src="../js/render/sculpt.js"></script><script src="../js/render/models.js"></script>
 <script>
-// Development model viewer: viewer.html?ids=goliath,kraken&action=attack&t=0.4&speed=5&yaw=0.6
-const q=new URLSearchParams(location.search),ids=(q.get('ids')||'goliath,kraken,wraith,behemoth').split(',');
+// Development model viewer: viewer.html?ids=cindermaw,stormveil&action=attack&t=0.4&speed=5&yaw=0.6
+const q=new URLSearchParams(location.search),ids=(q.get('ids')||'cindermaw,stormveil,duskreaver,cragback').split(',');
 const r=new THREE.WebGLRenderer({canvas:c,antialias:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;
 loadNoise();
 const s=new THREE.Scene();s.background=new THREE.Color(0x26343c);const sun=new THREE.DirectionalLight(0xffcf9a,4);sun.position.set(-4,6,7);sun.castShadow=true;sun.shadow.camera.left=-15;sun.shadow.camera.right=15;sun.shadow.camera.top=15;sun.shadow.camera.bottom=-5;s.add(sun,new THREE.HemisphereLight(0x9fc8e0,0x3a3028,1.6));

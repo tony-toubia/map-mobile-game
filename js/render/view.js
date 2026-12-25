@@ -119,7 +119,7 @@ class View {
 
     /** Sculpts are authored at a fixed size; scale them to the simulated height. */
     modelScale(e) {
-        const H = { goliath: 4.3, kraken: 4.7, wraith: 4.1, behemoth: 4.0, small: 0.6, medium: 1.75, large: 1.95, tyrant: 3.0, mammoth: 3.4, sloth: 2.6 }[e.typeId];
+        const H = { cindermaw: 4.3, stormveil: 4.7, duskreaver: 4.1, cragback: 4.0, small: 0.6, medium: 1.75, large: 1.95, tyrant: 3.0, mammoth: 3.4, sloth: 2.6 }[e.typeId];
         return e.kind === 'hunter' ? 1 : (e.height * S) / H;
     }
     baseDist(e) { return e.kind === 'hunter' ? 4.3 : e.height * S * 1.55 + 2.2; }
@@ -163,7 +163,7 @@ class View {
             action: a && a.type, t: a ? a.t / a.dur : 0, grounded: e.grounded || e.flies, vz: e.vz, down: e.isDowned, dead: !e.isAlive, evolving: e.evolving > 0, sneak: e.sneaking, feeding: !!e.feeding, alert: !!e.threat,
             breath: g.zones.some(z => z.kind === 'breath' && z.follow === e), time: this.time, recoil: r.recoil
         }, dt);
-        // Curl into a ball for the behemoth's roll.
+        // Curl into a ball for the cragback's roll.
         r.spin = a && a.type === 'roll' ? (r.spin || 0) + dt * 9 : 0;
         r.mesh.rotation.x = r.spin; const mid = r.spin ? 2.2 : 0; r.mesh.position.set(0, mid - Math.cos(r.spin) * mid, -Math.sin(r.spin) * mid);
         const u = r.u; u.uFlash.value *= Math.exp(-9 * dt);
@@ -330,7 +330,7 @@ class Showcase {
         if (this.id === id) return;
         if (this.rig) { this.scene.remove(this.rig.root); this.rig.dispose(); }
         this.id = id; const rig = (this.rig = createRig(id)), hunter = id in HunterClasses, data = HunterClasses[id] || MonsterTypes[id];
-        this.scene.add(rig.root); this.size = hunter ? 2 : id === 'behemoth' ? 4.9 : 4.7; this.t = 0;
+        this.scene.add(rig.root); this.size = hunter ? 2 : id === 'cragback' ? 4.9 : 4.7; this.t = 0;
         const R = hunter ? 0.8 : 2.7; this.disc.scale.set(R, 1, R); this.ring.scale.set(R, 1, R); this.ring.material.color.set(data.color); this.rim.color.set(data.color).lerp(new THREE.Color(0xffffff), 0.35);
     }
     render(dt) {
