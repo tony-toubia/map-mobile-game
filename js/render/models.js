@@ -422,9 +422,7 @@ const Animate = {
             S('arm' + n, -1.2 * w - 1.5 * h, x * (0.9 * w - 1.3 * h), x * 0.9 * w); S('fore' + n, -1.2 * w - 0.25 * h); S('hand' + n, -0.4 * w); S('chest', 0.1 + h * 0.3, x * (0.6 * w - 0.75 * h)); S('jaw', 0.5);
         } else if (st.action === 'cast') { const k = Math.sin(Math.min(1, t) * Math.PI); S('chest', -0.35 * k + 0.1); S('armL', -1.9 * k, 0, 0.3 * k); S('armR', -1.9 * k, 0, -0.3 * k); S('foreL', -0.4); S('foreR', -0.4); S('jaw', 0.6 * k); }
         else if (st.action === 'roar') { const k = Utils.smoothstep(0, 0.2, t) * (1 - Utils.smoothstep(0.8, 1, t)); S('spine', -0.3 * k); S('chest', -0.45 * k); S('neck', -0.35 * k); S('head', -0.3 * k); S('jaw', 0.85 * k); S('armL', 0.25 * k, 0, 1.1 * k); S('armR', 0.25 * k, 0, -1.1 * k); S('foreL', -0.9 * k); S('foreR', -0.9 * k); }
-        else if (st.action === 'charge') { S('hips', 0.5); S('chest', 0.3); S('neck', -0.1); S('head', 0.2); }
         else if (st.action === 'leap') { const k = 1 - t; S('armL', -2.4, 0, 0.5); S('armR', -2.4, 0, -0.5); S('chest', -0.4 * k + 0.4 * t); S('legL', -0.9 * t); S('legR', -0.9 * t); }
-        if (st.breath) { S('neck', 0.25); S('jaw', 0.9); S('chest', 0.3); }
     },
 
     floater(rig, st, dt) {

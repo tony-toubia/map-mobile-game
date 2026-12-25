@@ -174,7 +174,13 @@ class HunterAI extends AIController {
     fire(t, d, dt) {
         const e = this.entity, a = e.abilities.primary;
         this.burst -= dt;
-        if (this.burst < -(0.75 - this.skill * 0.45)) this.burst = 0.8 + Math.random() * 1.2;
+        if (this.burst < -(0.75 - this.skill * 0.45)) {
+            this.burst = 0.8 + Math.random() * 1.2;
+            // Now and then clear a pylon instead of shooting the monster.
+            const pylon = this.game.pylons.filter(p => Utils.dist(p, e) < 480).sort((p, q) => Utils.dist(p, e) - Utils.dist(q, e))[0];
+            this.pylon = pylon && Math.random() < 0.25 + this.skill * 0.3 ? pylon : null;
+        }
+        if (this.pylon && this.pylon.life > 0) { t = this.pylon; d = Utils.dist(t, e); }
         if (this.burst < 0 || d > a.reach * 0.8 || !a.ready) return;
         this.aimAt(t, d / 2600);
         if (Math.random() < 0.55 + this.skill * 0.45) this.game.useAbility(e, 'primary');
@@ -182,9 +188,12 @@ class HunterAI extends AIController {
 
     evade(t, d) {
         const g = this.game, e = this.entity;
-        const danger = (t.action && ['cast', 'charge', 'roll', 'leap'].includes(t.action.type) && d < 420) || d < t.radius + 75;
-        const zone = g.zones.find(z => z.owner.team === 'monster' && ['storm', 'lava', 'vortex'].includes(z.kind) && Utils.dist(z, e) < z.radius);
+        const danger = (t.action && ['cast', 'roll', 'leap'].includes(t.action.type) && d < 420) || d < t.radius + 75;
+        const zone = g.zones.find(z => z.owner.team === 'monster' && ['storm', 'lava', 'eye', 'gloom', 'fuse'].includes(z.kind) && z.follow !== e && Utils.dist(z, e) < z.radius);
         if (zone) this.go(Math.atan2(e.y - zone.y, e.x - zone.x), 1);
+        // Carry a lit fuse away from the nearest teammate.
+        const mate = e.hasBuff('fuse') && g.aliveHunters.filter(h => h !== e && Utils.dist(h, e) < 220)[0];
+        if (mate) this.go(Math.atan2(e.y - mate.y, e.x - mate.x), 1);
         if ((danger || zone) && e.fuel > 45 && Math.random() < 0.012 + this.skill * 0.03) {
             const a = Math.atan2(e.y - t.y, e.x - t.x) + this.strafe * 0.8;
             g.dash(e, Math.cos(a), Math.sin(a));
@@ -234,14 +243,16 @@ class MonsterAI extends AIController {
         const options = [];
         const want = (k, ok) => { if (A[k].ready && ok) options.push(k); };
         switch (m.typeId) {
-            case 'cindermaw':
-                want('ability1', d > 220 && d < 1000); want('ability2', d > 180 && d < 720); want('ability3', d < 270); want('ability4', d > 150 && d < 600); break;
+            case 'cindermaw': {
+                const lit = g.flames(m).filter(f => f.kind === 'hunter' || g.aliveHunters.some(h => Utils.dist(h, f) < 130)).length;
+                want('ability1', d > 120 && d < 900); want('ability2', d > 180 && d < 720); want('ability3', lit > 1 || (lit && Math.random() < 0.3)); want('ability4', d < 420); break;
+            }
             case 'stormveil':
-                want('ability1', d < 800); want('ability2', d < 950); want('ability3', d < 210); want('ability4', d < 850 && (crowd > 1 || A.ability2.ready)); break;
+                want('ability1', d < 750); want('ability2', d < 950); want('ability3', d < 270); want('ability4', d < 850); break;
             case 'duskreaver':
-                want('ability1', d > 120 && d < 700); want('ability2', d > 200 && d < 740); want('ability3', d < 180); want('ability4', m.health < m.maxHealth * 0.5); break;
+                want('ability1', d < 260); want('ability2', d < 740 && crowd > 1); want('ability3', d < 220); want('ability4', m.health < m.maxHealth * 0.5); break;
             case 'cragback':
-                want('ability1', d < 950); want('ability2', crowd > 2 && d < 500); want('ability3', d > 180 && d < 760); want('ability4', d > 150 && d < 800); break;
+                want('ability1', d < 330 && m.plate > m.maxPlate * 0.2); want('ability2', d < 680); want('ability3', d < 330 && g.time - m.lastHurt < 0.6); want('ability4', d > 150 && d < 800); break;
         }
         if (options.length) g.useAbility(m, options[Math.floor(Math.random() * options.length)]);
     }

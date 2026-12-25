@@ -33,7 +33,7 @@ class Game extends EventEmitter {
         this.projectiles = [];
         this.zones = [];           // timed area effects
         this.traps = [];
-        this.mines = [];
+        this.pylons = [];
         this.tracks = [];          // monster footprints the hunters can follow
         this.dome = null;
         this.controllers = [];
@@ -112,7 +112,7 @@ class Game extends EventEmitter {
         this.updateProjectiles(dt);
         this.updateZones(dt);
         this.updateTraps(dt);
-        this.updateMines(dt);
+        this.updatePylons(dt);
         this.updateIntel(dt);
         this.updateDropship(dt);
         this.updateRelay(dt);
@@ -307,7 +307,6 @@ class Game extends EventEmitter {
         for (let i = 0; i < 3; i++) {
             const o = this.map.obstacleAt(e.x, e.y, e.radius * 0.85, e.z + 6);
             if (!o) break;
-            if (e.rush && e.rush.breaks) e.rush.t = e.rush.dur;
             const d = Utils.dist(o, e) || 0.01, push = o.r + e.radius * 0.85 - d + 0.1;
             e.x += ((e.x - o.x) / d) * push; e.y += ((e.y - o.y) / d) * push;
         }
@@ -442,7 +441,9 @@ class Game extends EventEmitter {
         const target = this.resolveTarget(e, a);
         if (!target) { if (e.isPlayer) this.notice('No ally in reach needs that', 'info'); return false; }
         if (a.id === 'revive' && !this.downedNear(e, a.reach)) { if (e.isPlayer) this.notice('Nobody in reach is down', 'info'); return false; }
-        a.current = a.fullCooldown * e.perk.cooldown / (key === 'primary' ? e.mult('haste') : 1);
+        const refusal = a.check && a.check(this, e, target, a);
+        if (refusal) { if (e.isPlayer) this.notice(refusal, 'info'); return false; }
+        a.current = a.fullCooldown * e.perk.cooldown;
         e.lastAttack = this.time;
         if (e.kind === 'monster') { this.setSneak(e, false); if (key !== 'primary') this.reveal(e); }
         if (e.invisible && a.damage > 0) e.buffs = e.buffs.filter(b => !b.invisible);
@@ -597,23 +598,6 @@ class Game extends EventEmitter {
         } });
     }
 
-    vortex(u, t, a) {
-        this.zone({ kind: 'vortex', x: t.x, y: t.y, z: t.z, radius: a.radius, dur: a.time, owner: u, every: 0, run: (z, dt) => {
-            for (const h of this.aliveHunters) {
-                const d = Utils.dist(h, z);
-                if (d < z.radius && d > 20) { const f = 900 * dt * (1.15 - d / z.radius); h.kx += ((z.x - h.x) / d) * f; h.ky += ((z.y - h.y) / d) * f; }
-            }
-        } });
-    }
-
-    supernova(u, a) {
-        const dmg = a.power;
-        u.addBuff({ id: 'umbral_frenzy', name: 'Umbral Frenzy', duration: a.time, haste: 2, color: 0xe070ff });
-        this.zone({ kind: 'nova', x: u.x, y: u.y, z: u.z, radius: a.reach, dur: a.time, follow: u, owner: u, every: 0.5, run: z => {
-            for (const h of this.aliveHunters) if (Utils.dist(h, z) < z.radius) this.dealDamage(h, dmg, u, {});
-        } });
-    }
-
     decoy(u, a) {
         const d = new Monster(u.x, u.y, u.typeId);
         Object.assign(d, { decoyLife: a.time + 2, yaw: u.yaw, size: u.size, radius: u.radius, height: u.height, speed: u.speed, stage: u.stage, plate: 0, health: 60, maxHealth: 60 });
@@ -622,36 +606,235 @@ class Game extends EventEmitter {
         this.fx('vanish', { x: u.x, y: u.y, z: u.z, color: u.color });
     }
 
-    pulse(u, a, color) { this.blast(u.x, u.y, u.z + 20, a.reach, a.power, u, { color, knock: 380, kind: 'pulse' }); }
+    // ---- Cindermaw: lights fires, then sets them off
 
-    breath(u, a) {
-        const dmg = a.power / 5, dur = 0.9;
-        this.zone({ kind: 'breath', x: u.x, y: u.y, z: u.z, radius: a.reach, dur, follow: u, owner: u, every: dur / 5, run: () => {
-            u.lastAttack = this.time;
-            for (const e of this.enemiesOf(u)) if (this.inArc(u, e, a.reach, u.yaw, 0.5)) {
-                this.dealDamage(e, dmg, u, {});
-                if (e.kind === 'hunter') e.addBuff({ id: 'burning', name: 'Burning', duration: 2, burn: 3, source: u, bad: true, color: 0xff7a2a });
-            }
-            if (this.relay.active && this.inArc(u, { ...this.relay, radius: this.relay.radius }, a.reach, u.yaw, 0.6)) this.hitRelay(dmg);
+    ignite(e, owner, time = 1.4) { e.addBuff({ id: 'burning', name: 'Burning', duration: time, burn: 7, source: owner, bad: true, color: 0xff7a2a }); }
+
+    burnPatch(u, x, y, radius, dur) {
+        this.zone({ kind: 'lava', x, y, z: this.map.height(x, y), radius, dur, owner: u, every: 0.4, run: z => {
+            for (const e of this.enemiesOf(u)) if (Utils.dist(e, z) < z.radius && e.z < z.z + 25) this.ignite(e, u);
         } });
     }
 
-    leap(u, t, a) {
+    fuseBrand(u, t, a) {
+        const dmg = a.power, dur = a.duration;
+        this.lob(u, t, { kind: 'lava', damage: dmg * 0.3, blast: a.radius, r: 14, color: 0xff5a1a, onLand: p => {
+            for (const h of this.aliveHunters) if (Utils.dist(h, p) < a.radius + h.radius) this.lightFuse(u, h, dmg, dur);
+            this.burnPatch(u, p.x, p.y, 70, 4);
+        } });
+    }
+
+    lightFuse(u, h, dmg, dur) {
+        if (h.hasBuff('fuse')) return;
+        h.addBuff({ id: 'fuse', name: 'Fuse lit', duration: dur, bad: true, color: 0xff5a1a });
+        if (h.isPlayer) this.notice('A fuse is burning on you. Get away from the squad!', 'warn');
+        this.zone({ kind: 'fuse', x: h.x, y: h.y, z: h.z, radius: 150, dur, follow: h, owner: u, end: z => {
+            if (!h.isAlive) return;
+            this.blast(z.x, z.y, z.z + 20, z.radius, dmg, u, { color: 0xff7a20 });
+            this.burnPatch(u, z.x, z.y, 80, 4);
+        } });
+    }
+
+    /** Everything Backdraft would set off: burning ground and burning hunters. */
+    flames(u) { return [...this.zones.filter(z => z.kind === 'lava' && z.owner === u && z.t < z.dur), ...this.aliveHunters.filter(h => h.hasBuff('burning'))]; }
+
+    backdraft(u, a) {
+        const fires = this.flames(u), reach = 125, dmg = a.power;
+        const hurt = this.enemiesOf(u).map(e => [e, fires.filter(f => Utils.dist(f, e) < reach + e.radius).length]);
+        for (const f of fires) { this.fx('blast', { x: f.x, y: f.y, z: f.z + 15, radius: 110, color: 0xff7a20 }); if (f.kind === 'lava') f.t = f.dur; }
+        // Overlapping fires add up, but only so far.
+        for (const [e, n] of hurt) if (n) { this.dealDamage(e, dmg * (0.6 + 0.4 * Math.min(3, n)), u, { blast: true }); this.knock(e, u, 280); }
+    }
+
+    emberTrail(u, a) {
+        u.addBuff({ id: 'ember', name: 'Ember Trail', duration: a.time, speed: 1.35, color: 0xff7a2a });
+        let last = null;
+        this.zone({ kind: 'trail', x: u.x, y: u.y, z: u.z, radius: 0, dur: a.time, follow: u, owner: u, every: 0.12, run: () => {
+            if (last && Utils.dist(last, u) < 75) return;
+            last = { x: u.x, y: u.y };
+            this.burnPatch(u, u.x, u.y, 62 * u.size, 4.5);
+        } });
+    }
+
+    // ---- Stormveil: fences hunters in
+
+    plantPylon(u, t, a) {
+        const mine = this.pylons.filter(p => p.owner === u);
+        if (mine.length >= 3) mine[0].life = 0;
+        this.pylons.push({ id: nextEntityId++, x: t.x, y: t.y, z: this.map.height(t.x, t.y), height: 95, owner: u, damage: a.power, life: a.time, health: 30 });
+        this.fx('strike', { x: t.x, y: t.y, z: t.z });
+    }
+
+    /** Pairs of points joined by a live arc: each pylon to the next, and the newest to its owner. */
+    arcs() {
+        const out = [];
+        this.pylons.forEach((p, i) => {
+            const next = this.pylons[i + 1] || p.owner, limit = next === p.owner ? 560 : 950;
+            if (next.isAlive !== false && !(next.evolving > 0) && Utils.dist(p, next) < limit) out.push([p, next, p]);
+        });
+        if (this.pylons.length === 3 && Utils.dist(this.pylons[0], this.pylons[2]) < 950) out.push([this.pylons[2], this.pylons[0], this.pylons[2]]);
+        return out;
+    }
+
+    updatePylons(dt) {
+        if (!this.pylons.length) return;
+        for (const p of this.pylons) { p.life -= dt; if (!p.owner.isAlive) p.life = 0; }
+        this.pylons = this.pylons.filter(p => p.life > 0);
+        const show = (this.arcTimer = (this.arcTimer || 0) - dt) <= 0;
+        if (show) this.arcTimer = 0.22;
+        for (const [a, b, p] of this.arcs()) {
+            if (show) this.fx('arc', { from: a, to: b, color: 0x6fe4ff, dur: 0.28 });
+            const lx = b.x - a.x, ly = b.y - a.y, ll = lx * lx + ly * ly || 1;
+            for (const h of this.aliveHunters) {
+                if (this.time - (h.arcHit || -9) < 0.7) continue;
+                const k = Utils.clamp(((h.x - a.x) * lx + (h.y - a.y) * ly) / ll, 0, 1);
+                if (Utils.distance(h.x, h.y, a.x + lx * k, a.y + ly * k) > h.radius + 14 || h.z > Utils.lerp(a.z, b.z, k) + 95) continue;
+                h.arcHit = this.time;
+                h.addBuff({ id: 'shocked', name: 'Shocked', duration: 1.2, speed: 0.6, bad: true, color: 0x6fe4ff });
+                this.dealDamage(h, p.damage, p.owner, {});
+            }
+        }
+    }
+
+    updraft(u, a) {
+        this.fx('updraft', { x: u.x, y: u.y, z: u.z, radius: a.reach });
+        for (const h of this.aliveHunters) {
+            if (Utils.dist(h, u) > a.reach) continue;
+            this.dealDamage(h, a.power, u, {});
+            if (h.isDowned) continue;
+            h.rush = null; h.vz = 400; h.grounded = false;
+            h.addBuff({ id: 'aloft', name: 'Aloft', duration: 1.25, root: true, resist: 1.35, bad: true, color: 0x9fe8ff });
+        }
+    }
+
+    closingEye(u, t, a) {
+        const R = a.radius, dmg = a.power, hit = {};
+        this.zone({ kind: 'eye', x: t.x, y: t.y, z: t.z, radius: R, dur: a.time, owner: u, shrinks: true, every: 0, run: z => {
+            z.radius = Utils.lerp(R, 95, z.t / z.dur);
+            for (const h of this.aliveHunters) {
+                const d = Utils.dist(h, z);
+                if (Math.abs(d - z.radius) > 34 || h.z > z.z + 110 || this.time - (hit[h.id] || -9) < 0.6) continue;
+                hit[h.id] = this.time;
+                this.dealDamage(h, dmg * 0.3, u, {});
+                h.kx += ((z.x - h.x) / (d || 1)) * 170; h.ky += ((z.y - h.y) / (d || 1)) * 170;
+            }
+        }, end: z => { this.fx('strike', z); this.blast(z.x, z.y, z.z, 125, dmg, u, { color: 0x7fe8ff, kind: 'spark', knock: 320 }); } });
+    }
+
+    // ---- Duskreaver: rewinds, binds and hides
+
+    echoStep(u, a) {
+        const health = u.health, dmg = a.power;
+        u.addBuff({ id: 'echo', name: 'Echo', duration: a.duration, speed: 1.22, color: 0xc95cff });
+        this.zone({ kind: 'echo', x: u.x, y: u.y, z: u.z, radius: 60, dur: a.duration, owner: u, end: z => {
+            if (!u.isAlive || u.evolving > 0) return;
+            const from = { x: u.x, y: u.y, z: u.z, height: u.height }, lx = z.x - u.x, ly = z.y - u.y, ll = lx * lx + ly * ly || 1;
+            for (const e of this.enemiesOf(u)) {
+                const k = Utils.clamp(((e.x - u.x) * lx + (e.y - u.y) * ly) / ll, 0, 1);
+                if (Utils.distance(e.x, e.y, u.x + lx * k, u.y + ly * k) < u.radius + e.radius + 25) this.dealDamage(e, dmg, u, {});
+            }
+            if (u.health < health) this.heal(u, (health - u.health) * 0.6);
+            u.rush = null; u.x = z.x; u.y = z.y; u.vx = u.vy = u.kx = u.ky = 0;
+            this.resolve(u);
+            u.z = this.map.height(u.x, u.y);
+            this.fx('echoBack', { ent: u, from });
+        } });
+    }
+
+    stitchPair(u, t, a) {
+        const face = Math.atan2(t.y - u.y, t.x - u.x), near = (p, q) => Utils.dist(p, u) - Utils.dist(q, u);
+        const first = this.aliveHunters.filter(h => !h.stitch && !h.invisible && this.inArc(u, h, a.reach, face, 0.45)).sort(near)[0];
+        if (!first) return null;
+        const second = this.aliveHunters.filter(h => h !== first && !h.stitch && Utils.dist(h, first) < 650).sort((p, q) => Utils.dist(p, first) - Utils.dist(q, first))[0];
+        return second ? [first, second] : null;
+    }
+
+    shadowStitch(u, t, a) {
+        const [p, q] = this.stitchPair(u, t, a), dmg = a.power, slack = 230;
+        p.stitch = q; q.stitch = p;
+        for (const h of [p, q]) { this.dealDamage(h, dmg, u, { shared: true }); if (h.isPlayer) this.notice('Stitched to a teammate. Stay close!', 'warn'); }
+        const loose = z => { if (p.stitch === q) p.stitch = null; if (q.stitch === p) q.stitch = null; z.t = z.dur; };
+        let show = 0, pain = 0;
+        this.zone({ kind: 'stitch', x: p.x, y: p.y, z: p.z, radius: 0, dur: a.time, owner: u, every: 0, end: loose, run: (z, dt) => {
+            if ([p, q].some(h => !h.isAlive || h.isDowned)) return loose(z);
+            const d = Utils.dist(p, q), taut = d > slack;
+            if ((show -= dt) <= 0) { show = 0.2; this.fx('arc', { from: p, to: q, color: taut ? 0xff50c0 : 0xa050ff, dur: 0.26 }); }
+            if (!taut) return;
+            const f = Math.min(5, (d - slack) * 0.05) * dt * 60;
+            p.kx += ((q.x - p.x) / d) * f; p.ky += ((q.y - p.y) / d) * f; q.kx += ((p.x - q.x) / d) * f; q.ky += ((p.y - q.y) / d) * f;
+            if ((pain -= dt) <= 0) { pain = 0.5; for (const h of [p, q]) this.dealDamage(h, dmg * 0.5, u, { shared: true }); }
+        } });
+    }
+
+    gloom(u, a) {
+        this.zone({ kind: 'gloom', x: u.x, y: u.y, z: u.z, radius: a.reach, dur: a.time, owner: u, every: 0.1, run: z => {
+            if (Utils.dist(u, z) < z.radius) {
+                u.addBuff({ id: 'gloom', name: 'In the gloom', duration: 0.3, speed: 1.12, color: 0x7a3fb0 });
+                if (this.time - u.lastAttack > 0.8) u.addBuff({ id: 'lurk', duration: 0.25, invisible: true });
+            }
+            for (const h of this.aliveHunters) if (Utils.dist(h, z) < z.radius) h.addBuff({ id: 'gloomed', name: 'Lost in gloom', duration: 0.4, speed: 0.78, bad: true });
+        } });
+    }
+
+    // ---- Cragback: spends armour, stores damage
+
+    shedPlates(u, a) {
+        const spent = Math.min(u.plate, u.maxPlate * 0.25), k = 0.5 + 0.5 * (spent / (u.maxPlate * 0.25)), n = 7, dmg = a.power * k;
+        u.plate -= spent;
+        this.fx('plateBreak', { ent: u });
+        for (let i = 0; i < n; i++) {
+            const an = u.yaw + (i / n) * 6.283, d = u.radius + a.reach * (0.65 + 0.35 * (i % 2)), x = u.x + Math.cos(an) * d, y = u.y + Math.sin(an) * d;
+            this.lob(u, { x, y, z: this.map.height(x, y) }, { kind: 'boulder', damage: dmg, blast: 85, r: 16, color: 0x9a8870, silent: i > 0, onLand: p => this.raiseStone(p.x, p.y, 27, 62, 7) });
+        }
+    }
+
+    raiseStone(x, y, r, h, time) {
+        if (this.map.obstacleAt(x, y, r * 0.5) || Utils.distance(x, y, this.relay.x, this.relay.y) < 110) return;
+        this.map.temporary.push({ id: nextEntityId++, type: 'rock', x, y, z: this.map.height(x, y) - 8, r, h, rot: x + y, until: this.time + time, born: this.time });
+    }
+
+    faultLine(u, t, a) {
+        const face = Math.atan2(t.y - u.y, t.x - u.x), hit = new Set(), dmg = a.power, x0 = u.x, y0 = u.y, step = 58, n = Math.floor((a.reach - u.radius) / step);
+        let i = 0;
+        this.zone({ kind: 'fault', x: x0, y: y0, z: u.z, radius: 0, dur: n * 0.06 + 0.05, owner: u, every: 0.06, run: () => {
+            if (i >= n) return;
+            const d = u.radius + 45 + i++ * step, x = x0 + Math.cos(face) * d, y = y0 + Math.sin(face) * d, z = this.map.height(x, y);
+            this.fx('erupt', { x, y, z });
+            for (const e of this.enemiesOf(u)) {
+                if (hit.has(e.id) || Utils.distance(e.x, e.y, x, y) > 66 + e.radius || e.z > z + 60) continue;
+                hit.add(e.id);
+                this.dealDamage(e, dmg, u, {});
+                if (e.isAlive && !e.isDowned) { e.vz = 270; e.grounded = false; }
+            }
+            if (this.relay.active && Utils.distance(x, y, this.relay.x, this.relay.y) < this.relay.radius + 60 && !hit.has('relay')) { hit.add('relay'); this.hitRelay(dmg); }
+            this.raiseStone(x, y, 19, 58, 1.8);
+        } });
+    }
+
+    bedrock(u, a) {
+        const bank = { taken: 0 }, dmg = a.power;
+        u.addBuff({ id: 'bedrock', name: 'Bedrock', duration: a.duration, root: true, resist: 0.25, bank, color: 0xffa02e });
+        this.zone({ kind: 'bedrock', x: u.x, y: u.y, z: u.z, radius: a.reach, dur: a.duration, follow: u, owner: u, end: z => {
+            if (u.isAlive) this.blast(z.x, z.y, z.z + 20, z.radius, dmg + Math.min(26, bank.taken * 0.35), u, { color: 0xffa040, knock: 460, kind: 'slam' });
+        } });
+    }
+
+    leap(u, t, a, landed) {
         const d = Utils.dist(u, t), dur = Utils.clamp(d / 700, 0.45, 0.95), dmg = a.power;
         u.vz = (t.z - u.z) / dur + 0.5 * GRAVITY * dur; u.grounded = false;
         u.play('leap', dur);
         u.rush = { t: 0, dur: dur * 1.3, vx: (t.x - u.x) / dur, vy: (t.y - u.y) / dur, update() { if (u.grounded || this.t >= dur) { this.t = this.dur; } },
-            end: () => { u.vz = Math.min(u.vz, -400); this.fx('slam', { ent: u, x: u.x, y: u.y, z: u.z, radius: a.radius }); this.blast(u.x, u.y, u.z, a.radius, dmg, u, { color: 0xd8a070, knock: 420, kind: 'slam' }); } };
+            end: () => { u.vz = Math.min(u.vz, -400); this.fx('slam', { ent: u, x: u.x, y: u.y, z: u.z, radius: a.radius }); this.blast(u.x, u.y, u.z, a.radius, dmg, u, { color: 0xd8a070, knock: 420, kind: 'slam' }); if (landed) landed(); } };
     }
 
-    rush(u, t, o) {
+    roll(u, t, o) {
         const face = Math.atan2(t.y - u.y, t.x - u.x), hit = new Set();
         u.yaw = face;
         const dur = Math.min(o.dist / o.speed, 1.5);
-        u.play(o.kind, dur);
-        u.rush = { t: 0, dur, kind: o.kind, breaks: o.kind === 'charge', vx: Math.cos(face) * o.speed, vy: Math.sin(face) * o.speed, update: () => {
-            // Rolls can be steered a little.
-            if (o.kind === 'roll' && Math.hypot(u.mx, u.my) > 0.2) {
+        u.play('roll', dur);
+        u.rush = { t: 0, dur, kind: 'roll', vx: Math.cos(face) * o.speed, vy: Math.sin(face) * o.speed, update: () => {
+            // Can be steered a little.
+            if (Math.hypot(u.mx, u.my) > 0.2) {
                 const a = Math.atan2(u.rush.vy, u.rush.vx), b = a + Utils.clamp(Utils.angleDiff(a, Math.atan2(u.my, u.mx)), -0.05, 0.05);
                 u.rush.vx = Math.cos(b) * o.speed; u.rush.vy = Math.sin(b) * o.speed; u.yaw = b;
             }
@@ -662,58 +845,7 @@ class Game extends EventEmitter {
                 this.knock(e, u, o.knock);
             }
         } };
-        this.fx('rush', { ent: u, kind: o.kind, dur });
-    }
-
-    warp(u, t, a) {
-        this.fx('vanish', { x: u.x, y: u.y, z: u.z, color: 0xd060ff });
-        u.x = t.x; u.y = t.y; this.resolve(u); u.z = this.map.height(u.x, u.y);
-        if (this.dome) this.resolve(u);
-        this.blast(u.x, u.y, u.z + 30, a.radius, a.power, u, { color: 0xd060ff, kind: 'warp' });
-    }
-
-    grab(u, t, a, color) {
-        const face = Math.atan2(t.y - u.y, t.x - u.x);
-        const prey = this.aliveHunters.filter(h => this.inArc(u, h, a.reach, face, 0.3) && !h.invisible && !this.map.blocksSight(u, h, u.z + u.height * 0.6, h.z + 24))
-            .sort((p, q) => Utils.dist(p, u) - Utils.dist(q, u))[0];
-        const end = prey || { x: u.x + Math.cos(face) * a.reach * 0.8, y: u.y + Math.sin(face) * a.reach * 0.8, z: u.z + 20, height: 0 };
-        this.fx('tether', { from: u, to: end, color, dur: prey ? 0.45 : 0.25 });
-        if (!prey) return;
-        this.dealDamage(prey, a.power, u, {});
-        if (!prey.isAlive || prey.isDowned) return;
-        const stop = u.radius + prey.radius + 14, d = Math.max(0, Utils.dist(prey, u) - stop), dur = 0.4;
-        prey.rush = { t: 0, dur, vx: (-Math.cos(face) * d) / dur, vy: (-Math.sin(face) * d) / dur };
-    }
-
-    rockWall(u, t, a) {
-        const face = Math.atan2(t.y - u.y, t.x - u.x), n = 6;
-        for (let i = 0; i < n; i++) {
-            const off = (i - (n - 1) / 2) * 52, x = t.x - Math.sin(face) * off, y = t.y + Math.cos(face) * off;
-            this.map.temporary.push({ id: nextEntityId++, type: 'rock', x, y, z: this.map.height(x, y) - 8, r: 32, h: 100, rot: i * 1.7, until: this.time + a.time, born: this.time });
-        }
-        this.fx('wall', { x: t.x, y: t.y, z: t.z });
-    }
-
-    releaseMines(u, a) {
-        for (let i = 0; i < 3; i++) {
-            const an = u.yaw + (i - 1) * 1.2;
-            this.mines.push({ id: nextEntityId++, x: u.x + Math.cos(an) * 60, y: u.y + Math.sin(an) * 60, z: u.z + 50, owner: u, damage: a.power, life: a.time, health: 1, arm: 0.5 });
-        }
-    }
-
-    updateMines(dt) {
-        for (const m of this.mines) {
-            m.life -= dt; m.arm -= dt;
-            const prey = this.aliveHunters.filter(h => !h.invisible).sort((p, q) => Utils.dist(p, m) - Utils.dist(q, m))[0];
-            if (prey && m.arm <= 0) {
-                const d = Utils.dist(prey, m) || 1;
-                if (d < 900) { m.x += ((prey.x - m.x) / d) * 150 * dt; m.y += ((prey.y - m.y) / d) * 150 * dt; }
-                m.z += (prey.z + 24 - m.z) * Utils.damp(2, dt);
-                if (d < 40 && Math.abs(prey.z - m.z) < 60) { m.life = 0; this.blast(m.x, m.y, m.z, 95, m.damage, m.owner, { color: 0x5fe8ff, kind: 'spark' }); }
-            }
-            m.z = Math.max(m.z, this.map.height(m.x, m.y) + 22);
-        }
-        this.mines = this.mines.filter(m => m.life > 0);
+        this.fx('rush', { ent: u, dur });
     }
 
     updateZones(dt) {
@@ -752,8 +884,12 @@ class Game extends EventEmitter {
             p.dead = true;
             return this.impact(p, e);
         }
-        if (p.team === 'hunters') for (const m of this.mines) {
-            if ((m.x - p.x) ** 2 + (m.y - p.y) ** 2 + (m.z - p.z) ** 2 < 700) { m.life = 0; p.dead = true; this.fx('blast', { x: m.x, y: m.y, z: m.z, radius: 60, color: 0x5fe8ff, kind: 'spark' }); return; }
+        if (p.team === 'hunters') for (const y of this.pylons) {
+            if (Math.hypot(y.x - p.x, y.y - p.y) > 24 + p.r || p.z > y.z + y.height || p.z < y.z) continue;
+            y.health -= p.damage; p.dead = true;
+            this.fx('impact', { x: p.x, y: p.y, z: p.z, kind: 'bullet', color: p.color });
+            if (y.health <= 0) { y.life = 0; this.fx('blast', { x: y.x, y: y.y, z: y.z + 40, radius: 70, color: 0x5fe8ff, kind: 'spark' }); }
+            return;
         }
         const ground = Math.max(this.map.height(p.x, p.y), this.map.waterLevel);
         const R = this.relay, onRelay = R.active && p.team === 'monster' && Math.hypot(p.x - R.x, p.y - R.y) < R.radius && p.z < R.z + 200;
@@ -773,21 +909,18 @@ class Game extends EventEmitter {
         }
         this.fx('impact', { x: p.x, y: p.y, z: p.z, kind: p.kind, color: p.color, ent: e, wet: p.wet });
         if (p.blast) this.blast(p.x, p.y, p.z, p.blast, e ? p.damage * 0.6 : p.damage, p.owner, { color: p.color, kind: p.kind });
-        if (p.pool) {
-            const z = this.map.height(p.x, p.y), owner = p.owner;
-            this.zone({ kind: 'lava', x: p.x, y: p.y, z, radius: p.blast, dur: p.pool, owner, every: 0.5, run: q => {
-                for (const h of this.enemiesOf(owner)) if (Utils.dist(h, q) < q.radius && h.z < q.z + 25) this.dealDamage(h, 6, owner, { dot: true });
-            } });
-        }
+        if (p.onLand) p.onLand(p);
     }
 
     // ---------------------------------------------------------------- damage and death
 
     dealDamage(e, amount, source, o = {}) {
         if (!e.isAlive || e.isDowned || !this.running) return 0;
-        if (source) amount *= source.perk.damage * source.mult('damage');
+        if (source && !o.shared) amount *= source.perk.damage * source.mult('damage');
+        const bank = e.buffs.find(b => b.bank);
+        if (bank) bank.bank.taken += amount * 0.75;
         amount *= e.mult('resist');
-        if (source && source.team !== 'wildlife' && e.team !== 'wildlife') amount *= DAMAGE_SCALE;
+        if (!o.shared && source && source.team !== 'wildlife' && e.team !== 'wildlife') amount *= DAMAGE_SCALE;
         let blocked = 0;
         const shield = e.buffs.find(b => b.shield > 0);
         if (shield) { const s = Math.min(shield.shield, amount); shield.shield -= s; amount -= s; blocked += s; if (shield.shield <= 0) shield.left = 0; }
@@ -801,8 +934,11 @@ class Game extends EventEmitter {
         if (e.isPlayer) this.stats.damageTaken += total;
         if (e.kind === 'monster' && source) this.reveal(e);
         if (e.kind === 'wildlife') { e.threat = source; e.alarm = 6; }
+        if (source && o.melee && source.hasBuff('gloom')) this.heal(source, total * 0.5);
         this.emit('damage', { target: e, amount: total, source, blocked: amount <= 0, dot: !!o.dot, at: o.at });
+        const other = e.stitch;
         if (e.health <= 0) this.die(e, source);
+        if (other && !o.shared && source && source.team === 'monster') this.dealDamage(other, total * 0.5, source, { shared: true });
         return total;
     }
 
@@ -853,7 +989,7 @@ class Game extends EventEmitter {
         // Drop near the squad so nobody runs across the map alone.
         const mate = this.aliveHunters[0], spot = mate && Utils.dist(mate, this.monster) > 700 ? mate : this.map.hunterSpawn;
         for (const h of d.queue) {
-            h.isAlive = true; h.isDowned = false; h.buffs = []; h.rush = null;
+            h.isAlive = true; h.isDowned = false; h.stitch = null; h.buffs = []; h.rush = null;
             h.health = h.maxHealth * 0.85; h.fuel = h.maxFuel;
             h.x = spot.x + this.rng.range(-70, 70); h.y = spot.y + this.rng.range(-70, 70);
             this.resolve(h);

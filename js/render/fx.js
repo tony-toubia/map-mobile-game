@@ -109,17 +109,17 @@ class Effects {
             target: 'float pulse = 0.5 + 0.5 * sin(uTime * 9.0); float an = atan(vU.y, vU.x); a = smoothstep(0.045, 0.0, abs(r - 0.93)) * 1.5 + smoothstep(0.93, 0.2, r) * 0.0 + smoothstep(0.35, 0.95, r) * step(r, 0.95) * 0.28; a += smoothstep(0.03, 0.0, abs(r - 0.93 * k)) * 1.3; a += step(0.6, r) * step(r, 0.86) * step(0.86, abs(cos(an * 2.0 + uTime))) * 0.8 * pulse;',
             aim: 'float an = atan(vU.y, vU.x); a = smoothstep(0.05, 0.0, abs(r - 0.92)) * (0.55 + 0.45 * step(0.0, sin(an * 12.0 + uTime * 2.0))) * 1.4 + smoothstep(0.2, 0.92, r) * step(r, 0.92) * 0.16 + smoothstep(0.06, 0.03, r) * 1.4;',
             lava: 'vec4 n = texture2D(uNoise, vU * 0.33 + uSeed + uTime * vec2(0.010, 0.006)), m = texture2D(uNoise, vU * 0.8 + uSeed - uTime * 0.014); float edge = smoothstep(1.0, 0.72, r + (n.g - 0.5) * 0.7); float f = min(smoothstep(0.0, 0.05, k), smoothstep(1.0, 0.85, k)); float crust = smoothstep(0.05, 0.42, m.a); c = vec3(0.03, 0.012, 0.008); e = mix(vec3(6.0, 1.9, 0.35), vec3(0.5, 0.05, 0.01), crust) * edge * f; a = edge * f;',
-            vortex: 'float an = atan(vU.y, vU.x); float sp = texture2D(uNoise, vec2(an / 6.283 * 2.0 + log(r + 0.05) * 0.6 + uTime * 0.5, r * 0.5 - uTime * 0.25)).g; a = smoothstep(0.42, 0.75, sp + (1.0 - r) * 0.3) * smoothstep(1.0, 0.75, r) * 0.42 * min(1.0, min(k, 1.0 - k) * 8.0) + smoothstep(0.04, 0.0, abs(r - 0.95)) * 0.7;',
             storm: 'float n = texture2D(uNoise, vU * 0.4 + uTime * 0.05).a; a = (1.0 - smoothstep(0.0, 0.08, n)) * smoothstep(1.0, 0.7, r) * (0.35 + 0.15 * sin(uTime * 40.0)) + smoothstep(0.03, 0.0, abs(r - 0.95)); a *= min(1.0, (1.0 - k) * 6.0);',
             nova: 'float n = texture2D(uNoise, vU * 0.35 + vec2(uTime * 0.05, -uTime * 0.04)).g; a = smoothstep(0.35, 1.0, r) * smoothstep(1.0, 0.94, r) * (0.25 + n * 0.4) + smoothstep(0.05, 0.0, abs(r - 0.95)) * 1.2; a *= min(1.0, min(k, 1.0 - k) * 10.0);',
             heal: 'a = smoothstep(0.12, 0.0, abs(r - k * 0.95)) * (1.0 - k) * 1.5 + smoothstep(1.0, 0.0, r) * (1.0 - k) * 0.3;',
+            gloom: 'float n = texture2D(uNoise, vU * 0.4 + uTime * vec2(0.012, -0.009)).g; c = mix(vec3(0.008, 0.004, 0.014), vec3(0.05, 0.02, 0.09), n); a = smoothstep(1.0, 0.75, r + (n - 0.5) * 0.35) * 0.86 * min(1.0, min(k, 1.0 - k) * 9.0); e = uC * smoothstep(0.05, 0.0, abs(r - 0.93)) * 0.5;',
             shadow: 'c = vec3(0.0); a = smoothstep(1.0, 0.1, r) * 0.55;'
         };
         this.discMats = {};
     }
 
     disc(style, x, y, radius, color, dur, { power = 1.6, seed = Math.random() * 9 } = {}) {
-        const dark = style === 'scorch' || style === 'lava' || style === 'shadow';
+        const dark = style === 'scorch' || style === 'lava' || style === 'gloom' || style === 'shadow';
         this.discMats[style] = this.discMats[style] || glowMaterial({
             blending: dark ? THREE.NormalBlending : THREE.AdditiveBlending, uniforms: { uC: { value: new THREE.Color() }, uK: { value: 0 }, uSeed: { value: 0 } },
             vertex: 'attribute float aH; varying vec2 vU; void main() { vU = position.xz; vec4 w = modelMatrix * vec4(position.x, 0.0, position.z, 1.0); w.y = aH; vec4 mvPosition = viewMatrix * w; mvPosition.z += 0.04; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n }',
@@ -195,7 +195,7 @@ class Effects {
             boulder: [null, null],
             lava: [new THREE.IcosahedronGeometry(0.8, 1), new THREE.MeshStandardMaterial({ color: 0x1c0d08, emissive: 0xff4a08, emissiveIntensity: 3, roughness: 0.9 })],
             orb: [new THREE.IcosahedronGeometry(0.36, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 6, 8) })],
-            mine: [new THREE.IcosahedronGeometry(0.42, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 3.4, 4.2), wireframe: true })],
+            pylon: [mergeGeometries([new THREE.CylinderGeometry(0.05, 0.42, 3.4, 5).translate(0, 1.7, 0), new THREE.ConeGeometry(0.2, 1.7, 5).rotateZ(-0.5).translate(0.5, 0.7, 0), new THREE.ConeGeometry(0.18, 1.4, 5).rotateZ(0.55).translate(-0.42, 0.55, 0.2), new THREE.OctahedronGeometry(0.42, 0).translate(0, 3.7, 0)]), new THREE.MeshStandardMaterial({ color: 0x27485c, emissive: 0x2aa8d8, emissiveIntensity: 1.1, roughness: 0.3 })],
             trap: [mergeGeometries([new THREE.TorusGeometry(0.95, 0.06, 6, 26).rotateX(Math.PI / 2), ...Array.from({ length: 14 }, (_, i) => new THREE.ConeGeometry(0.07, 0.42, 5).translate(0, 0.2, 0).rotateZ(-0.35).translate(0.95, 0, 0).rotateY(i / 14 * 6.283))]), new THREE.MeshStandardMaterial({ color: 0x8a8f94, emissive: 0xffb020, emissiveIntensity: 0.35, metalness: 0.6, roughness: 0.35 })]
         };
     }
@@ -228,7 +228,7 @@ class Effects {
             else if (p.kind === 'boulder') this.burst({ x, y, z, n: 1, speed: 0.8, life: 0.7, color: 0x6a5c4c, alpha: 0.5, size: 0.3, grow: 1.6, sprite: 1, smoke: true });
             else if (p.kind === 'grenade' && Math.random() < 0.5) this.burst({ x, y, z, n: 1, speed: 0.2, life: 0.4, color: 0xffa040, power: 2, size: 0.1 });
         });
-        this.sync(() => 'mine', game.mines, seen, dt, (m, p) => { m.position.set(p.x * S, p.z * S + Math.sin(this.time * 5 + p.id) * 0.15, p.y * S); m.rotation.y += dt * 3; m.scale.setScalar(1 + Math.sin(this.time * 12) * 0.12); this.burst({ x: m.position.x, y: m.position.y, z: m.position.z, n: 1, speed: 0.4, life: 0.25, color: 0x40d0ff, power: 1.6, size: 0.5 }); });
+        this.sync(() => 'pylon', game.pylons, seen, dt, (m, p) => { m.position.set(p.x * S, p.z * S - 0.2, p.y * S); m.rotation.y += dt * 0.6; if (Math.random() < dt * 9) this.burst({ x: m.position.x, y: m.position.y + 3.7, z: m.position.z, n: 2, speed: 2.5, life: 0.3, color: 0x70e4ff, power: 3, size: 0.12, sprite: 2 }); });
         this.sync(() => 'trap', game.traps, seen, dt, (m, p) => { m.position.set(p.x * S, p.z * S + 0.05, p.y * S); const k = 1 - Math.max(0, p.arm) / 0.6; m.scale.set(k, k, k); });
         for (const [id, m] of this.meshes) if (!seen.has(id)) { this.group.remove(m); this.meshes.delete(id); }
     }
@@ -286,7 +286,10 @@ class Effects {
             case 'dash': if (e.ent.kind === 'hunter') { const [x, y, z] = mid(e.ent); this.burst({ x, y, z, n: 16, speed: 5, life: 0.28, color: 0x60c8ff, power: 4, size: 0.2, dir: new THREE.Vector3(-e.dx, 0.05, -e.dy), cone: 0.25 }); this.light(x, y, z, 0x60c8ff, 25, 0.25); } else this.dust(e.ent, 16, e.ent.radius * S * 1.4); break;
             case 'track': this.track(e); break;
             case 'beam': this.ribbon(e.from, e.to, e.color, 0.45, { width: 0.07, jag: 0.05 }); { const [x, y, z] = mid(e.to); this.burst({ x, y, z, n: 12, speed: 1.5, up: 1, life: 0.6, color: e.color, power: 2.5, size: 0.12 }); } break;
-            case 'tether': this.ribbon(e.from, e.to, e.color, e.dur, { width: 0.16, jag: 0.12, power: 2.5 }); break;
+            case 'arc': this.ribbon(e.from, e.to, e.color, e.dur, { width: 0.1, jag: 0.45, power: 2.6 }); break;
+            case 'echoBack': { const [x, y, z] = mid(e.ent); this.ribbon(e.from, { x: e.ent.x, y: e.ent.y, z: e.ent.z, height: e.ent.height }, 0xc95cff, 0.5, { width: 0.5, jag: 0.15, power: 2.5 }); for (const p of [e.from, e.ent]) this.burst({ x: p.x * S, y: p.z * S + 1.5, z: p.y * S, n: 26, speed: 4, life: 0.6, color: 0xc95cff, power: 2.4, size: 0.3, spread: 1 }); this.light(x, y, z, 0xc95cff, 60, 0.4); break; }
+            case 'updraft': { const [x, y, z] = at(e), R = e.radius * S; this.disc('ring', e.x, e.y, e.radius, 0x9fe8ff, 0.6); for (let i = 0; i < 6; i++) { const a = i * 1.05; this.burst({ x: x + Math.cos(a) * R * 0.6, y, z: z + Math.sin(a) * R * 0.6, n: 7, speed: 1.5, up: 13, life: 0.8, color: 0xa8ecff, power: 2.2, size: 0.16, sprite: 2, spread: R * 0.3 }); } this.dust(e, 26, R * 0.6); break; }
+            case 'erupt': { const [x, y, z] = at(e); this.dust(e, 5, 1.1); this.burst({ x, y: y + 0.2, z, n: 7, speed: 3, up: 6, life: 0.8, color: 0x2a221a, alpha: 1, size: 0.13, gravity: 15, smoke: true }); this.burst({ x, y: y + 0.2, z, n: 4, speed: 2, up: 4, life: 0.5, color: 0xff8a30, power: 4, size: 0.12 }); this.addShake(0.12, x, z); break; }
             case 'heal': { const [x, y, z] = at(e.ent); this.burst({ x, y: y + 0.6, z, n: 6, speed: 0.6, up: 1.6, life: 0.8, color: 0x50ff90, power: 2, size: 0.1, spread: 0.5 }); break; }
             case 'healBurst': { const [x, y, z] = at(e.ent); this.disc('heal', e.ent.x, e.ent.y, e.radius, 0x40ff88, 0.8); this.burst({ x, y: y + 0.5, z, n: 34, speed: 5, up: 2, life: 0.9, color: 0x50ff90, power: 2.2, size: 0.14 }); this.light(x, y + 1, z, 0x50ff90, 50, 0.6); break; }
             case 'buff': case 'revived': { const [x, y, z] = at(e.ent), c = e.color || 0x50ff90; this.disc('heal', e.ent.x, e.ent.y, 90, c, 0.6); this.burst({ x, y: y + 0.3, z, n: 22, speed: 1, up: 3.2, life: 0.8, color: c, power: 3, size: 0.12, spread: 0.7, sprite: 2 }); this.light(x, y + 1, z, c, 35, 0.5); break; }
@@ -298,7 +301,6 @@ class Effects {
             case 'trap': { const [x, y, z] = at(e); this.burst({ x, y, z, n: 10, speed: 2, life: 0.4, color: 0xffc040, power: 2, size: 0.1, sprite: 2 }); break; }
             case 'trapSnap': { const [x, y, z] = at(e); this.burst({ x, y: y + 0.4, z, n: 30, speed: 6, up: 2, life: 0.5, color: 0xffd060, power: 4, size: 0.12, sprite: 2, gravity: 9 }); this.light(x, y + 1, z, 0xffc040, 60, 0.4); break; }
             case 'dome': this.dome(e); break;
-            case 'wall': this.dust({ x: e.x, y: e.y, z: e.z }, 40, 5); { const [x, y, z] = at(e); this.addShake(0.5, x, z); } break;
             case 'cocoon': { const [x, y, z] = at(e.ent); this.disc('nova', e.ent.x, e.ent.y, e.ent.radius * 3, e.ent.color, 5); this.light(x, y + 2, z, e.ent.color, 40, 5); break; }
             case 'evolved': { const [x, y, z] = at(e.ent), c = e.ent.color; this.disc('ring', e.ent.x, e.ent.y, 500, c, 1.1, { power: 3 }); this.pillar(x, y, z, 1.8, c, 1); this.burst({ x, y: y + 2, z, n: 60, speed: 11, up: 3, life: 1, color: c, power: 4, size: 0.2, sprite: 2, gravity: 6 }); this.dust(e.ent, 40, 4); this.light(x, y + 3, z, c, 300, 1); this.addShake(1, x, z); break; }
             case 'plateBreak': { const [x, y, z] = mid(e.ent); this.burst({ x, y, z, n: 34, speed: 7, up: 2, life: 0.8, color: 0x9fd0ff, power: 3, size: 0.14, sprite: 2, gravity: 10 }); this.disc('ring', e.ent.x, e.ent.y, 160, 0x9fd0ff, 0.5); break; }
@@ -335,16 +337,20 @@ class Effects {
     }
 
     zone(z) {
-        const style = { orbital: 'target', storm: 'storm', vortex: 'vortex', nova: 'nova', lava: 'lava' }[z.kind], color = { orbital: 0xff5a28, storm: 0x60d0ff, vortex: 0x9a60ff, nova: 0xd060ff, lava: 0xff5010 }[z.kind];
+        const style = { orbital: 'target', storm: 'storm', eye: 'nova', lava: 'lava', fuse: 'target', echo: 'aim', gloom: 'gloom', bedrock: 'target' }[z.kind], color = { orbital: 0xff5a28, storm: 0x60d0ff, eye: 0x70d8ff, lava: 0xff5010, fuse: 0xff6a18, echo: 0xc95cff, gloom: 0x8a40d0, bedrock: 0xffa02e }[z.kind];
         const d = style && this.disc(style, z.x, z.y, z.radius, color, z.dur), base = d && d.update;
         const o = { t: 0, dur: z.dur, update: () => {
             const x = z.x * S, y = z.z * S, w = z.y * S, R = z.radius * S;
-            if (z.kind === 'breath') { const u = z.follow, f = new THREE.Vector3(Math.cos(u.yaw), -0.16, Math.sin(u.yaw)), px = x + f.x * u.radius * S * 1.3, py = y + u.height * S * 0.72, pz = w + f.z * u.radius * S * 1.3;
-                this.burst({ x: px, y: py, z: pz, n: 7, speed: R * 2.1, life: 0.55, color: 0xff6a18, power: 4, size: 0.42, grow: 2.6, dir: f, cone: 0.28 }); this.burst({ x: px, y: py, z: pz, n: 3, speed: R * 2.4, life: 0.35, color: 0xffd070, power: 6, size: 0.25, grow: 1, dir: f, cone: 0.14 }); this.burst({ x: px, y: py, z: pz, n: 1, speed: R * 1.5, up: 1, life: 1.2, color: 0x28221e, alpha: 0.5, size: 0.5, grow: 2.5, sprite: 1, smoke: true, dir: f, cone: 0.3 }); this.light(px + f.x * 4, py, pz + f.z * 4, 0xff7a20, 90, 0.12); }
-            if (z.kind === 'vortex') { const a = Math.random() * 6.28, r = R * (0.5 + Math.random() * 0.5); this.burst({ x: x + Math.cos(a) * r, y: y + 0.4 + Math.random() * 2, z: w + Math.sin(a) * r, n: 2, speed: r * 2.2, life: 0.6, color: 0xb080ff, power: 3, size: 0.13, sprite: 2, dir: new THREE.Vector3(-Math.cos(a) - Math.sin(a) * 0.8, 0.2, -Math.sin(a) + Math.cos(a) * 0.8), cone: 0.1 }); }
+            // The zone can end early, for example when Backdraft sets a fire off.
+            if (d && z.t >= z.dur) d.dur = Math.min(d.dur, d.t + 0.15);
+            if (z.t >= z.dur) return;
+            if (z.kind === 'eye') for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28; this.burst({ x: x + Math.cos(a) * R, y: y + Math.random() * 3.5, z: w + Math.sin(a) * R, n: 1, speed: 9, life: 0.45, color: 0x9fe8ff, power: 2, size: 0.16, sprite: 2, dir: new THREE.Vector3(-Math.sin(a), 0.1, Math.cos(a)), cone: 0.12 }); }
+            if (z.kind === 'fuse') this.burst({ x, y: y + 2.1, z: w, n: 2, speed: 2, up: 1.5, life: 0.35, color: 0xffb040, power: 5, size: 0.1, sprite: 2, gravity: 6 });
+            if (z.kind === 'echo') this.burst({ x, y: y + Math.random() * 3.5, z: w, n: 1, speed: 0.4, up: 0.6, life: 0.7, color: 0xc95cff, power: 2.4, size: 0.3, spread: 0.7 });
+            if (z.kind === 'gloom') { const a = Math.random() * 6.28, r = R * Math.sqrt(Math.random()); this.burst({ x: x + Math.cos(a) * r, y: y + 0.6, z: w + Math.sin(a) * r, n: 1, speed: 0.6, up: 0.5, life: 1.8, color: 0x120a1c, alpha: 0.55, size: 1.1, grow: 1, sprite: 1, smoke: true }); }
+            if (z.kind === 'bedrock' && Math.random() < 0.5) this.dust(z, 1, 1.2);
             if (z.kind === 'lava' && Math.random() < 0.5) { const a = Math.random() * 6.28, r = R * Math.sqrt(Math.random()) * 0.8; this.burst({ x: x + Math.cos(a) * r, y: y + 0.1, z: w + Math.sin(a) * r, n: 1, speed: 0.4, up: 2, life: 0.9, color: 0xff6a18, power: 4, size: 0.1 }); if (Math.random() < 0.3) this.light(x, y + 1, w, 0xff5a10, 30, 0.4); }
-            if (z.kind === 'nova' && Math.random() < 0.7) { const a = Math.random() * 6.28; this.burst({ x: x + Math.cos(a) * R, y: y + 0.3, z: w + Math.sin(a) * R, n: 1, speed: 0.4, up: 3, life: 0.6, color: 0xd070ff, power: 3, size: 0.15 }); }
-            if (d && z.follow) d.place(z.x, z.y, z.radius);
+            if (d && (z.follow || z.shrinks)) d.place(z.x, z.y, z.radius);
         } };
         this.live.push(o); if (base) d.update = base;
     }

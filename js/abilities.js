@@ -71,48 +71,48 @@ const HunterAbilities = {
 const MonsterAbilities = {
     cindermaw: {
         primary: { id: 'rend', name: 'Rending Claws', short: 'Rend', description: 'Sweeping melee blows.', target: 'aim', cooldown: 0.7, damage: 12, range: 74, cast: (g, u, t, a) => g.melee(u, a, 1.1) },
-        ability1: { id: 'slab_toss', name: 'Slab Toss', short: 'Slab', description: 'Tears up a boulder and hurls it.', target: 'ground', cooldown: 10, damage: 28, range: 1100, radius: 120,
-            cast: (g, u, t, a) => g.lob(u, t, { kind: 'boulder', damage: a.power, blast: a.radius, r: 22, color: 0x9a8870 }) },
-        ability2: { id: 'crater_dive', name: 'Crater Dive', short: 'Dive', description: 'Leaps to a spot and craters it.', target: 'ground', cooldown: 14, damage: 32, range: 760, radius: 170,
-            cast: (g, u, t, a) => g.leap(u, t, a) },
-        ability3: { id: 'furnace_breath', name: 'Furnace Breath', short: 'Furnace', description: 'Cone of flame that sets hunters alight.', target: 'aim', cooldown: 12, damage: 22, range: 340,
-            cast: (g, u, t, a) => g.breath(u, a) },
-        ability4: { id: 'stampede', name: 'Stampede', short: 'Trample', description: 'Tramples through anything in the way.', target: 'aim', cooldown: 16, damage: 18, range: 700,
-            cast: (g, u, t, a) => g.rush(u, t, { kind: 'charge', speed: 900, dist: a.reach, damage: a.power, knock: 420 }) }
+        ability1: { id: 'fuse_brand', name: 'Fuse Brand', short: 'Fuse', description: 'Brands hunters with a fuse. It blows up on them seconds later, hurting anyone close by.', target: 'ground', cooldown: 11, damage: 24, range: 1000, radius: 130, duration: 2.6,
+            cast: (g, u, t, a) => g.fuseBrand(u, t, a) },
+        ability2: { id: 'crater_dive', name: 'Crater Dive', short: 'Dive', description: 'Leaps to a spot, craters it and leaves it burning.', target: 'ground', cooldown: 14, damage: 32, range: 760, radius: 170,
+            cast: (g, u, t, a) => g.leap(u, t, a, () => g.burnPatch(u, u.x, u.y, 120, 6)) },
+        ability3: { id: 'backdraft', name: 'Backdraft', short: 'Backdraft', description: 'Detonates every fire you have lit, and every hunter who is burning.', target: 'self', cooldown: 9, damage: 20,
+            check: (g, u) => (g.flames(u).length ? '' : 'Light something on fire first'), cast: (g, u, t, a) => g.backdraft(u, a) },
+        ability4: { id: 'ember_trail', name: 'Ember Trail', short: 'Trail', description: 'Run faster and leave burning ground behind you.', target: 'self', cooldown: 15, damage: 0, duration: 4,
+            cast: (g, u, t, a) => g.emberTrail(u, a) }
     },
     stormveil: {
         primary: { id: 'arc_lance', name: 'Arc Lance', short: 'Lance', description: 'Ranged bolt of electricity.', target: 'aim', cooldown: 0.9, damage: 10, range: 1200,
             cast: (g, u, t, a) => g.shoot(u, t, { kind: 'orb', damage: a.power, speed: 1150, range: a.reach, r: 13, color: 0x5fe8ff }) },
-        ability1: { id: 'seekers', name: 'Seeker Sparks', short: 'Seekers', description: 'Three mines that hunt down hunters.', target: 'self', cooldown: 12, damage: 16, duration: 10,
-            cast: (g, u, t, a) => g.releaseMines(u, a) },
+        ability1: { id: 'storm_pylon', name: 'Storm Pylon', short: 'Pylon', description: 'Up to three pylons joined by live arcs that shock and slow. Hunters can shoot them down.', target: 'ground', cooldown: 8, damage: 7, range: 800, radius: 50, duration: 16,
+            cast: (g, u, t, a) => g.plantPylon(u, t, a) },
         ability2: { id: 'thunderfall', name: 'Thunderfall', short: 'Thunder', description: 'Repeated strikes across an area.', target: 'ground', cooldown: 16, damage: 38, range: 1000, radius: 230, duration: 2.4,
             cast: (g, u, t, a) => g.lightningStorm(u, t, a) },
-        ability3: { id: 'static_burst', name: 'Static Burst', short: 'Static', description: 'Discharges energy all around you.', target: 'self', cooldown: 10, damage: 24, range: 260,
-            cast: (g, u, t, a) => g.pulse(u, a, 0x7a9cff) },
-        ability4: { id: 'undertow', name: 'Undertow', short: 'Drag', description: 'Drags hunters into one spot.', target: 'ground', cooldown: 20, damage: 0, range: 900, radius: 330, duration: 2.5,
-            cast: (g, u, t, a) => g.vortex(u, t, a) }
+        ability3: { id: 'updraft', name: 'Updraft', short: 'Updraft', description: 'Throws nearby hunters into the air, where they take extra damage.', target: 'self', cooldown: 13, damage: 14, range: 280,
+            cast: (g, u, t, a) => g.updraft(u, a) },
+        ability4: { id: 'closing_eye', name: 'Closing Eye', short: 'Eye', description: 'A ring of wind that tightens, then strikes whoever is still inside.', target: 'ground', cooldown: 20, damage: 30, range: 900, radius: 360, duration: 4,
+            cast: (g, u, t, a) => g.closingEye(u, t, a) }
     },
     duskreaver: {
         primary: { id: 'twin_scythes', name: 'Twin Scythes', short: 'Scythes', description: 'Rapid slashes.', target: 'aim', cooldown: 0.5, damage: 10, range: 66, cast: (g, u, t, a) => g.melee(u, a, 1.0) },
-        ability1: { id: 'blink_rupture', name: 'Blink Rupture', short: 'Blink', description: 'Teleports and detonates on arrival.', target: 'ground', cooldown: 8, damage: 30, range: 720, radius: 150,
-            cast: (g, u, t, a) => g.warp(u, t, a) },
-        ability2: { id: 'night_snare', name: 'Night Snare', short: 'Snare', description: 'Snatches a hunter and drags them to you.', target: 'aim', cooldown: 16, damage: 14, range: 800,
-            cast: (g, u, t, a) => g.grab(u, t, a, 0xd060ff) },
-        ability3: { id: 'umbral_frenzy', name: 'Umbral Frenzy', short: 'Frenzy', description: 'Damage field and double attack speed.', target: 'self', cooldown: 24, damage: 10, duration: 3, range: 260,
-            cast: (g, u, t, a) => g.supernova(u, a) },
+        ability1: { id: 'echo_step', name: 'Echo Step', short: 'Echo', description: 'Marks this spot. Four seconds later you snap back, cutting everyone in between and recovering most health lost.', target: 'self', cooldown: 13, damage: 28, duration: 4,
+            cast: (g, u, t, a) => g.echoStep(u, a) },
+        ability2: { id: 'shadow_stitch', name: 'Shadow Stitch', short: 'Stitch', description: 'Sews two hunters together. They share the pain, and pulling apart hurts.', target: 'aim', cooldown: 15, damage: 8, range: 800, duration: 5,
+            check: (g, u, t, a) => (g.stitchPair(u, t, a) ? '' : 'Aim at two hunters who are near each other'), cast: (g, u, t, a) => g.shadowStitch(u, t, a) },
+        ability3: { id: 'gloom', name: 'Gloom', short: 'Gloom', description: 'A pool of darkness. Inside it you vanish between attacks and your blows heal you.', target: 'self', cooldown: 22, damage: 0, duration: 6, range: 290,
+            cast: (g, u, t, a) => g.gloom(u, a) },
         ability4: { id: 'false_shadow', name: 'False Shadow', short: 'Shadow', description: 'Sends out a double while you vanish.', target: 'self', cooldown: 28, duration: 4,
             cast: (g, u, t, a) => g.decoy(u, a) }
     },
     cragback: {
         primary: { id: 'boulder_fists', name: 'Boulder Fists', short: 'Fists', description: 'Slow, brutal blows.', target: 'aim', cooldown: 1.1, damage: 18, range: 86, cast: (g, u, t, a) => g.melee(u, a, 1.3) },
-        ability1: { id: 'magma_spit', name: 'Magma Spit', short: 'Magma', description: 'Leaves a burning pool.', target: 'ground', cooldown: 12, damage: 24, range: 1000, radius: 130, duration: 4,
-            cast: (g, u, t, a) => g.lob(u, t, { kind: 'lava', damage: a.power, blast: a.radius, r: 18, color: 0xff5a1a, pool: a.time }) },
-        ability2: { id: 'upheaval', name: 'Upheaval', short: 'Heave', description: 'Raises a wall to split the team.', target: 'ground', cooldown: 18, damage: 0, range: 600, duration: 6,
-            cast: (g, u, t, a) => g.rockWall(u, t, a) },
-        ability3: { id: 'barb_lash', name: 'Barbed Lash', short: 'Lash', description: 'Yanks a hunter into reach.', target: 'aim', cooldown: 14, damage: 12, range: 820,
-            cast: (g, u, t, a) => g.grab(u, t, a, 0xff7a6a) },
+        ability1: { id: 'shed_plates', name: 'Shed Plates', short: 'Shed', description: 'Throws off a quarter of your armour as boulders that stay as cover.', target: 'self', cooldown: 13, damage: 24, range: 250,
+            check: (g, u) => (u.plate > u.maxPlate * 0.05 ? '' : 'No armour left to shed'), cast: (g, u, t, a) => g.shedPlates(u, a) },
+        ability2: { id: 'fault_line', name: 'Fault Line', short: 'Fault', description: 'Splits the ground in a line of rising stone that throws hunters up.', target: 'aim', cooldown: 12, damage: 24, range: 760,
+            cast: (g, u, t, a) => g.faultLine(u, t, a) },
+        ability3: { id: 'bedrock', name: 'Bedrock Stance', short: 'Brace', description: 'Brace to shrug off most damage, then release what you took.', target: 'self', cooldown: 16, damage: 14, duration: 2.2, range: 300,
+            cast: (g, u, t, a) => g.bedrock(u, a) },
         ability4: { id: 'landslide', name: 'Landslide', short: 'Slide', description: 'Curls up and flattens everyone in the way.', target: 'aim', cooldown: 10, damage: 16, range: 1000,
-            cast: (g, u, t, a) => g.rush(u, t, { kind: 'roll', speed: 640, dist: a.reach, damage: a.power, knock: 340 }) }
+            cast: (g, u, t, a) => g.roll(u, t, { speed: 640, dist: a.reach, damage: a.power, knock: 340 }) }
     }
 };
 

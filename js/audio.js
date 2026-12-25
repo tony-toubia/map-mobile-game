@@ -117,10 +117,10 @@ class SoundEngine {
             case 'melee': go('swipe', 0.7, 50); break; case 'strike': go('thunder', 0.8, 110); break; case 'orbitalHit': go('blast', 1, 160); break;
             case 'dash': go(e.ent.kind === 'monster' ? 'leap' : 'dash', 0.6, 40); break; case 'jump': if (e.ent.kind === 'monster') go('leap', 0.4, 40); break; case 'land': go(e.ent.kind === 'monster' ? 'heavyStep' : 'step', 0.8, 45); break;
             case 'healBurst': case 'heal': case 'revived': go('heal', 0.7, 40); break; case 'buff': case 'shield': go('buff', 0.7, 40); break; case 'vanish': go('warp', 0.6, 60); break;
-            case 'dome': go('dome', 1, 140); break; case 'trap': case 'trapSnap': go('trap', 0.8, 60); break; case 'wall': go('slam', 0.8, 80); break;
-            case 'zone': if (e.kind === 'breath') go('fire', 1, 70); if (e.kind === 'lava') go('fire', 0.5, 40); break; case 'rush': go('roar', 0.6, 90); break;
+            case 'dome': go('dome', 1, 140); break; case 'trap': case 'trapSnap': go('trap', 0.8, 60); break; case 'erupt': go('slam', 0.4, 60); break; case 'arc': go('zap', 0.16, 30); break; case 'updraft': go('leap', 1, 80); go('dash', 0.8, 80); break; case 'echoBack': go('warp', 0.9, 80); break;
+            case 'zone': if (e.kind === 'lava') go('fire', 0.3, 40); if (e.kind === 'fuse') go('alert', 0.7, 50); if (e.kind === 'gloom' || e.kind === 'echo') go('warp', 0.6, 60); if (e.kind === 'eye') go('dash', 1, 90); if (e.kind === 'bedrock') go('heavyStep', 1, 60); break; case 'rush': go('roar', 0.6, 90); break;
             case 'cocoon': go('evolve', 0.8, 60); break; case 'evolved': this.play('roar', 0.45 + 0.6 * near(160), pan); break; case 'spotted': this.play('alert', 0.5); go('roar', 0.5, 110); break;
-            case 'plateBreak': go('shatter', 0.8, 60); break; case 'down': go('down', 0.7, 80); break; case 'eaten': go('eat', 0.8, 30); break; case 'death': if (e.ent.kind === 'monster') go('roar', 1, 200); break; case 'startle': go('chirp', 0.7, 40); break; case 'tether': go('harpoon', 0.8, 60); break; case 'relayHit': go('plate', 0.6, 90); break;
+            case 'plateBreak': go('shatter', 0.8, 60); break; case 'down': go('down', 0.7, 80); break; case 'eaten': go('eat', 0.8, 30); break; case 'death': if (e.ent.kind === 'monster') go('roar', 1, 200); break; case 'startle': go('chirp', 0.7, 40); break; case 'relayHit': go('plate', 0.6, 90); break;
         }
     }
 }

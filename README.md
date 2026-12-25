@@ -53,6 +53,7 @@ Hold an area ability to preview where it lands, and release to use it.
 
 ```bash
 node tools/simulate.js 14 normal   # AI-only matches: win rates, length, downs
+node tools/check-abilities.js      # behaviour checks for the monster abilities
 ```
 
 Balance lives in `js/abilities.js`, `js/characters.js` (`power` per monster) and `DAMAGE_SCALE` in `js/game.js`.

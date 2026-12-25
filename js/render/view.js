@@ -161,7 +161,7 @@ class View {
         Animate.run(r, {
             speed: speed / Math.max(1, r.plan === 'biped' || r.plan === 'floater' ? Math.sqrt(e.size || 1) : 1), fwd: Math.cos(rel) * k, side: Math.sin(rel) * k * -1, aimPitch: g.time - e.lastAttack < 1.5 || e === g.player ? aimPitch : 0,
             action: a && a.type, t: a ? a.t / a.dur : 0, grounded: e.grounded || e.flies, vz: e.vz, down: e.isDowned, dead: !e.isAlive, evolving: e.evolving > 0, sneak: e.sneaking, feeding: !!e.feeding, alert: !!e.threat,
-            breath: g.zones.some(z => z.kind === 'breath' && z.follow === e), time: this.time, recoil: r.recoil
+            time: this.time, recoil: r.recoil
         }, dt);
         // Curl into a ball for the cragback's roll.
         r.spin = a && a.type === 'roll' ? (r.spin || 0) + dt * 9 : 0;
@@ -229,6 +229,7 @@ class View {
         for (let t = start; t < max; t += t < 25 ? 0.5 : 1.5) {
             const x = ox + d.x * t / S, y = oy + d.z * t / S, z = oz + d.y * t / S;
             if (z < Math.max(this.map.height(x, y), this.map.waterLevel)) return { x, y, z };
+            if (player.kind === 'hunter' && g.pylons.some(p => Math.hypot(p.x - x, p.y - y) < 26 && z < p.z + p.height)) return { x, y, z };
             const b = this.map.obstacleAt(x, y, 0, z); if (b && t > start + 1) return { x, y, z };
         }
         return { x: ox + d.x * max / S, y: oy + d.z * max / S, z: oz + d.y * max / S };
@@ -252,7 +253,7 @@ class View {
         for (let t = 0.8; t <= want; t += 0.35) {
             const x = (this.look.x - dir.x * t) / S, y = (this.look.z - dir.z * t) / S, z = (this.look.y - dir.y * t) / S;
             const o = this.map.obstacleAt(x, y, 6, z);
-            if (z < Math.max(this.map.height(x, y), this.map.waterLevel) + 9 || (o && o.type === 'rock')) { free = Math.max(0.9, t - 0.35); break; }
+            if (z < Math.max(this.map.height(x, y), this.map.waterLevel) + 9 || (o && o.type === 'rock') || (z < g.relay.z + 190 && Math.hypot(x - g.relay.x, y - g.relay.y) < 84)) { free = Math.max(0.9, t - 0.35); break; }
         }
         this.dist += (free - this.dist) * Utils.damp(free < this.dist ? 18 : 4, dt);
         const c = this.camera; c.position.copy(this.look).addScaledVector(dir, -this.dist);
