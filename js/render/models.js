@@ -238,9 +238,9 @@ const Models = {
         small() { return makeQuadruped({ h: 0.42, len: 0.7, body: 0.17, leg: 0.05, neck: 0.1, head: 0.13, tail: 0.6, main: 0x6d5a3c, dark: 0x3a3022, glow: 0.35, cell: 0.026, ears: true }); },
         medium() { return makeQuadruped({ h: 1.05, len: 1.2, body: 0.27, leg: 0.075, neck: 0.55, head: 0.16, tail: 0.35, main: 0x7a5538, dark: 0x33241c, belly: 0xb09270, cell: 0.04, horns: 'long' }); },
         large() { return makeQuadruped({ h: 1.15, len: 2.0, body: 0.62, leg: 0.2, neck: 0.1, head: 0.32, tail: 0.5, main: 0x56604a, dark: 0x2f352b, belly: 0x7a7258, cell: 0.07, shell: true }); },
-        mammoth() { return makeQuadruped({ h: 2.1, len: 2.7, body: 0.95, leg: 0.32, neck: 0.45, head: 0.55, tail: 0.7, main: 0x59506e, dark: 0x2c2838, belly: 0x7d7490, cell: 0.1, horns: 'tusks', hump: 0.75, glow: 0.35 }); },
-        sloth() { return makeQuadruped({ h: 1.55, len: 1.7, body: 0.75, leg: 0.24, neck: 0.25, head: 0.36, tail: 0.3, main: 0x4d6b48, dark: 0x28382a, belly: 0x8b8a62, cell: 0.08, horns: 'claws', hump: 0.6, glow: 0.4 }); },
-        tyrant() {
+        tuskhulk() { return makeQuadruped({ h: 2.1, len: 2.7, body: 0.95, leg: 0.32, neck: 0.45, head: 0.55, tail: 0.7, main: 0x59506e, dark: 0x2c2838, belly: 0x7d7490, cell: 0.1, horns: 'tusks', hump: 0.75, glow: 0.35 }); },
+        fernclaw() { return makeQuadruped({ h: 1.55, len: 1.7, body: 0.75, leg: 0.24, neck: 0.25, head: 0.36, tail: 0.3, main: 0x4d6b48, dark: 0x28382a, belly: 0x8b8a62, cell: 0.08, horns: 'claws', hump: 0.6, glow: 0.4 }); },
+        ridgefang() {
             const main = 0x7a3427, dark = 0x31181a, belly = 0xb08060;
             const s = new Sculpt({
                 hips: [null, 0, 1.75, -0.2], chest: ['hips', 0, 1.95, 0.6], neck: ['chest', 0, 2.2, 1.0], head: ['neck', 0, 2.5, 1.35], jaw: ['head', 0, 2.3, 1.4], tail1: ['hips', 0, 1.75, -0.9], tail2: ['tail1', 0, 1.7, -1.8], tail3: ['tail2', 0, 1.75, -2.5],
@@ -470,12 +470,12 @@ const Animate = {
     }
 };
 
-const PLANS = { cindermaw: 'biped', stormveil: 'floater', duskreaver: 'floater', cragback: 'quad', tyrant: 'lizard' };
+const PLANS = { cindermaw: 'biped', stormveil: 'floater', duskreaver: 'floater', cragback: 'quad', ridgefang: 'lizard' };
 const MATERIALS = {
     cindermaw: { glow: 0xff4a12, rough: 0.7, bump: 0.1, detail: 0.75, scales: 0.75 }, stormveil: { glow: 0x35c8ff, rough: 0.34, bump: 0.05, detail: 0.9, scales: 0.35 },
     duskreaver: { glow: 0xb040ff, rough: 0.45, bump: 0.05, detail: 1.1, scales: 0.3 }, cragback: { glow: 0xff7a18, rough: 0.85, bump: 0.12, detail: 0.6, scales: 0.6 },
     small: { glow: 0xffa840, detail: 2.4, bump: 0.02, scales: 0.5 }, medium: { glow: 0xffd080, detail: 1.6, bump: 0.02, scales: 0.15 }, large: { glow: 0xffc050, detail: 1.0, bump: 0.06, scales: 0.6 },
-    tyrant: { glow: 0xff4020, detail: 1.1, bump: 0.05, scales: 0.7 }, mammoth: { glow: 0x7a78ff, detail: 0.8, bump: 0.07, scales: 0.3 }, sloth: { glow: 0x40e080, detail: 0.9, bump: 0.06, scales: 0.4 }
+    ridgefang: { glow: 0xff4020, detail: 1.1, bump: 0.05, scales: 0.7 }, tuskhulk: { glow: 0x7a78ff, detail: 0.8, bump: 0.07, scales: 0.3 }, fernclaw: { glow: 0x40e080, detail: 0.9, bump: 0.06, scales: 0.4 }
 };
 
 /** A posed, animated copy of a model. */
@@ -486,7 +486,7 @@ function createRig(id, hunterColor) {
     root.add(mesh);
     const rig = {
         id, root, mesh, bones, mat, u: mat.userData.u, plan: hunter ? 'hunter' : PLANS[id] || 'quad', seed: Math.random() * 10, size: 1, swing: 0, phase: Math.random() * 6,
-        stride: id === 'cragback' ? 2.4 : { small: 0.35, medium: 1, large: 1, mammoth: 2, sloth: 1.4 }[id] || 1, heavy: id === 'cragback', wild: id in WildlifeTypes, onStep: null, lastS: 0,
+        stride: id === 'cragback' ? 2.4 : { small: 0.35, medium: 1, large: 1, tuskhulk: 2, fernclaw: 1.4 }[id] || 1, heavy: id === 'cragback', wild: id in WildlifeTypes, onStep: null, lastS: 0,
         stepEvent(s, mv) { if (mv > 0.15 && this.onStep && (s > 0) !== (this.lastS > 0)) this.onStep(s > 0 ? 1 : -1, mv); this.lastS = s; },
         dispose() { mat.dispose(); mesh.skeleton.dispose(); }
     };

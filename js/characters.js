@@ -120,7 +120,7 @@ const HunterClasses = {
         description: 'Front-line firepower. Stay on target and burn through armour while the team holds the monster down.',
         stats: { maxHealth: 250, speed: 160, armor: 15, radius: 15, height: 38 } },
     trapper: { id: 'trapper', name: 'Trapper', role: 'Control', color: 0x7be05a, difficulty: 2,
-        description: 'Ends the chase. Slow the monster with harpoons, then lock it in with the Mobile Arena.',
+        description: 'Ends the chase. Slow the monster with harpoons, then lock it in with the Lockdown Dome.',
         stats: { maxHealth: 220, speed: 170, armor: 10, radius: 14, height: 37 } },
     medic: { id: 'medic', name: 'Medic', role: 'Healer', color: 0x4fc3ff, difficulty: 2,
         description: 'Keeps the squad standing. Heal under fire and bring back anyone who goes down.',
@@ -154,10 +154,10 @@ const WildlifeTypes = {
     small: { name: 'Skitterling', maxHealth: 20, food: 15, speed: 135, radius: 11, height: 14 },
     medium: { name: 'Longhorn', maxHealth: 50, food: 30, speed: 125, radius: 16, height: 34 },
     large: { name: 'Mossback', maxHealth: 100, food: 50, speed: 70, radius: 28, height: 44 },
-    tyrant: { name: 'Tyrant', maxHealth: 200, food: 80, speed: 120, radius: 32, height: 62, damage: 22, elite: true,
-        buff: { id: 'elite', name: 'Tyrant Strength', text: '+25% damage', duration: 120, damage: 1.25, color: 0xff5533 } },
-    mammoth: { name: 'Mammoth', maxHealth: 300, food: 100, speed: 80, radius: 42, height: 78, damage: 20, elite: true,
-        buff: { id: 'elite', name: 'Mammoth Hide', text: '-20% damage taken', duration: 120, resist: 0.8, color: 0x8f8cff } },
-    sloth: { name: 'Elder Sloth', maxHealth: 180, food: 70, speed: 70, radius: 30, height: 58, damage: 16, elite: true,
-        buff: { id: 'elite', name: 'Sloth Vitality', text: 'Heals 3 health per second', duration: 120, regen: 3, color: 0x59e08a } }
+    ridgefang: { name: 'Ridgefang', maxHealth: 200, food: 80, speed: 120, radius: 32, height: 62, damage: 22, elite: true,
+        buff: { id: 'elite', name: 'Ridgefang Fury', text: '+25% damage', duration: 120, damage: 1.25, color: 0xff5533 } },
+    tuskhulk: { name: 'Tuskhulk', maxHealth: 300, food: 100, speed: 80, radius: 42, height: 78, damage: 20, elite: true,
+        buff: { id: 'elite', name: 'Tuskhulk Hide', text: '-20% damage taken', duration: 120, resist: 0.8, color: 0x8f8cff } },
+    fernclaw: { name: 'Fernclaw', maxHealth: 180, food: 70, speed: 70, radius: 30, height: 58, damage: 16, elite: true,
+        buff: { id: 'elite', name: 'Fernclaw Vigour', text: 'Heals 3 health per second', duration: 120, regen: 3, color: 0x59e08a } }
 };

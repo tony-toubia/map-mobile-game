@@ -119,7 +119,7 @@ class View {
 
     /** Sculpts are authored at a fixed size; scale them to the simulated height. */
     modelScale(e) {
-        const H = { cindermaw: 4.3, stormveil: 4.7, duskreaver: 4.1, cragback: 4.0, small: 0.6, medium: 1.75, large: 1.95, tyrant: 3.0, mammoth: 3.4, sloth: 2.6 }[e.typeId];
+        const H = { cindermaw: 4.3, stormveil: 4.7, duskreaver: 4.1, cragback: 4.0, small: 0.6, medium: 1.75, large: 1.95, ridgefang: 3.0, tuskhulk: 3.4, fernclaw: 2.6 }[e.typeId];
         return e.kind === 'hunter' ? 1 : (e.height * S) / H;
     }
     baseDist(e) { return e.kind === 'hunter' ? 4.3 : e.height * S * 1.55 + 2.2; }
@@ -224,7 +224,7 @@ class View {
                 if (off < e.radius * S + grace) { best = t; hit = { ent: e, k }; }
             }
         }
-        if (hit) { const e = hit.ent, sp = player.kind === 'hunter' ? 2600 : 1150, lead = GameSettings.aimAssist && player.abilities.primary.id !== 'claw' ? Math.min(0.4, Utils.dist(e, player) / sp) : 0; this.focus = e; return { x: e.x + e.vx * lead, y: e.y + e.vy * lead, z: e.z + e.height * hit.k, ent: e }; }
+        if (hit) { const e = hit.ent, sp = player.kind === 'hunter' ? 2600 : 1150, lead = GameSettings.aimAssist && player.abilities.primary.id !== 'rend' ? Math.min(0.4, Utils.dist(e, player) / sp) : 0; this.focus = e; return { x: e.x + e.vx * lead, y: e.y + e.vy * lead, z: e.z + e.height * hit.k, ent: e }; }
         this.focus = null;
         for (let t = start; t < max; t += t < 25 ? 0.5 : 1.5) {
             const x = ox + d.x * t / S, y = oy + d.z * t / S, z = oz + d.y * t / S;

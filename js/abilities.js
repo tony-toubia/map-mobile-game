@@ -44,12 +44,12 @@ const HunterAbilities = {
             cast: (g, u, t, a) => g.shoot(u, t, { kind: 'harpoon', damage: a.power, speed: 1700, range: a.reach, r: 10, color: 0x59f2ff, onHit: e => e.addBuff({ id: 'slowed', name: 'Harpooned', duration: a.time, speed: 0.6, bad: true, color: 0x59f2ff }) }) },
         ability1: { id: 'trap', name: 'Bear Trap', short: 'Trap', description: 'Holds the monster in place for a moment.', target: 'ground', cooldown: 20, damage: 12, duration: 1.5, range: 420, radius: 50,
             cast: (g, u, t, a) => g.placeTrap(u, t, a) },
-        ability2: { id: 'dome', name: 'Mobile Arena', short: 'Arena', description: 'Energy dome that locks everyone inside together.', target: 'self', cooldown: 75, duration: 12, radius: 430,
+        ability2: { id: 'lockdown', name: 'Lockdown Dome', short: 'Dome', description: 'Energy dome that locks everyone inside together.', target: 'self', cooldown: 75, duration: 12, radius: 430,
             cast: (g, u, t, a) => g.deployDome(u, a) }
     },
     medic: {
         primary: { id: 'pistol', name: 'Marksman Pistol', short: 'Pistol', description: 'Accurate at any distance.', target: 'aim', cooldown: 0.45, damage: 6, range: 1900, cast: gun({ color: 0xbfe6ff, spread: 0.002 }) },
-        secondary: { id: 'heal_burst', name: 'Heal Burst', short: 'Burst', description: 'Heals you and everyone nearby.', target: 'self', cooldown: 18, damage: 30, range: 340,
+        secondary: { id: 'field_mend', name: 'Field Mend', short: 'Mend', description: 'Heals you and everyone nearby.', target: 'self', cooldown: 18, damage: 30, range: 340,
             cast: (g, u, t, a) => g.healBurst(u, a) },
         ability1: { id: 'heal_beam', name: 'Healing Beam', short: 'Heal', description: 'Mends the most wounded ally in reach.', target: 'ally', cooldown: 0.6, damage: 4, range: 620,
             cast: (g, u, t, a) => { g.heal(t.ent, a.power * 1.5, u); g.fx('beam', { from: u, to: t.ent, color: 0x55ff9a }); } },
@@ -59,59 +59,59 @@ const HunterAbilities = {
     support: {
         primary: { id: 'shotgun', name: 'Shotgun', short: 'Shotgun', description: 'Devastating at close range.', target: 'aim', cooldown: 0.9, damage: 20, range: 620,
             cast: (g, u, t, a) => { for (let i = 0; i < 6; i++) g.shoot(u, t, { kind: 'bullet', damage: a.power / 6, speed: 2200, range: a.reach, spread: 0.075, color: 0xffb050, silent: i > 0 }); } },
-        secondary: { id: 'shield', name: 'Shield Projector', short: 'Shield', description: 'Absorbs 40 damage for the ally who needs it most.', target: 'ally', cooldown: 15, duration: 3, range: 620, selfOk: true,
+        secondary: { id: 'aegis', name: 'Aegis Link', short: 'Aegis', description: 'Absorbs 40 damage for the ally who needs it most.', target: 'ally', cooldown: 15, duration: 3, range: 620, selfOk: true,
             cast: (g, u, t, a) => { t.ent.addBuff({ id: 'shielded', name: 'Shielded', duration: a.time + 2, shield: 40 * (1 + (a.level - 1) * 0.25), color: 0x4db8ff }); g.fx('shield', { ent: t.ent }); g.fx('beam', { from: u, to: t.ent, color: 0x4db8ff }); } },
-        ability1: { id: 'cloak', name: 'Cloaking Field', short: 'Cloak', description: 'Hides you and nearby allies for 4 seconds.', target: 'self', cooldown: 40, duration: 4, range: 320,
+        ability1: { id: 'ghost_screen', name: 'Ghost Screen', short: 'Ghost', description: 'Hides you and nearby allies for 4 seconds.', target: 'self', cooldown: 40, duration: 4, range: 320,
             cast: (g, u, t, a) => g.cloakAllies(u, a) },
-        ability2: { id: 'orbital', name: 'Orbital Strike', short: 'Orbital', description: 'Bombards an area after a short delay.', target: 'ground', cooldown: 55, damage: 55, range: 1100, radius: 190,
+        ability2: { id: 'skyhammer', name: 'Skyhammer', short: 'Hammer', description: 'Bombards an area after a short delay.', target: 'ground', cooldown: 55, damage: 55, range: 1100, radius: 190,
             cast: (g, u, t, a) => g.orbitalStrike(u, t, a) }
     }
 };
 
 const MonsterAbilities = {
     cindermaw: {
-        primary: { id: 'claw', name: 'Claw Strike', short: 'Claw', description: 'Sweeping melee blows.', target: 'aim', cooldown: 0.7, damage: 12, range: 74, cast: (g, u, t, a) => g.melee(u, a, 1.1) },
-        ability1: { id: 'rock_throw', name: 'Rock Throw', short: 'Boulder', description: 'Tears up a boulder and hurls it.', target: 'ground', cooldown: 10, damage: 28, range: 1100, radius: 120,
+        primary: { id: 'rend', name: 'Rending Claws', short: 'Rend', description: 'Sweeping melee blows.', target: 'aim', cooldown: 0.7, damage: 12, range: 74, cast: (g, u, t, a) => g.melee(u, a, 1.1) },
+        ability1: { id: 'slab_toss', name: 'Slab Toss', short: 'Slab', description: 'Tears up a boulder and hurls it.', target: 'ground', cooldown: 10, damage: 28, range: 1100, radius: 120,
             cast: (g, u, t, a) => g.lob(u, t, { kind: 'boulder', damage: a.power, blast: a.radius, r: 22, color: 0x9a8870 }) },
-        ability2: { id: 'leap_smash', name: 'Leap Smash', short: 'Leap', description: 'Leaps to a spot and craters it.', target: 'ground', cooldown: 14, damage: 32, range: 760, radius: 170,
+        ability2: { id: 'crater_dive', name: 'Crater Dive', short: 'Dive', description: 'Leaps to a spot and craters it.', target: 'ground', cooldown: 14, damage: 32, range: 760, radius: 170,
             cast: (g, u, t, a) => g.leap(u, t, a) },
-        ability3: { id: 'fire_breath', name: 'Fire Breath', short: 'Fire', description: 'Cone of flame that sets hunters alight.', target: 'aim', cooldown: 12, damage: 22, range: 340,
+        ability3: { id: 'furnace_breath', name: 'Furnace Breath', short: 'Furnace', description: 'Cone of flame that sets hunters alight.', target: 'aim', cooldown: 12, damage: 22, range: 340,
             cast: (g, u, t, a) => g.breath(u, a) },
-        ability4: { id: 'charge', name: 'Charge', short: 'Charge', description: 'Tramples through anything in the way.', target: 'aim', cooldown: 16, damage: 18, range: 700,
+        ability4: { id: 'stampede', name: 'Stampede', short: 'Trample', description: 'Tramples through anything in the way.', target: 'aim', cooldown: 16, damage: 18, range: 700,
             cast: (g, u, t, a) => g.rush(u, t, { kind: 'charge', speed: 900, dist: a.reach, damage: a.power, knock: 420 }) }
     },
     stormveil: {
-        primary: { id: 'bolt', name: 'Lightning Bolt', short: 'Bolt', description: 'Ranged bolt of electricity.', target: 'aim', cooldown: 0.9, damage: 10, range: 1200,
+        primary: { id: 'arc_lance', name: 'Arc Lance', short: 'Lance', description: 'Ranged bolt of electricity.', target: 'aim', cooldown: 0.9, damage: 10, range: 1200,
             cast: (g, u, t, a) => g.shoot(u, t, { kind: 'orb', damage: a.power, speed: 1150, range: a.reach, r: 13, color: 0x5fe8ff }) },
-        ability1: { id: 'banshee_mines', name: 'Banshee Mines', short: 'Mines', description: 'Three mines that hunt down hunters.', target: 'self', cooldown: 12, damage: 16, duration: 10,
+        ability1: { id: 'seekers', name: 'Seeker Sparks', short: 'Seekers', description: 'Three mines that hunt down hunters.', target: 'self', cooldown: 12, damage: 16, duration: 10,
             cast: (g, u, t, a) => g.releaseMines(u, a) },
-        ability2: { id: 'lightning_storm', name: 'Lightning Storm', short: 'Storm', description: 'Repeated strikes across an area.', target: 'ground', cooldown: 16, damage: 38, range: 1000, radius: 230, duration: 2.4,
+        ability2: { id: 'thunderfall', name: 'Thunderfall', short: 'Thunder', description: 'Repeated strikes across an area.', target: 'ground', cooldown: 16, damage: 38, range: 1000, radius: 230, duration: 2.4,
             cast: (g, u, t, a) => g.lightningStorm(u, t, a) },
-        ability3: { id: 'aftershock', name: 'Aftershock', short: 'Pulse', description: 'Discharges energy all around you.', target: 'self', cooldown: 10, damage: 24, range: 260,
+        ability3: { id: 'static_burst', name: 'Static Burst', short: 'Static', description: 'Discharges energy all around you.', target: 'self', cooldown: 10, damage: 24, range: 260,
             cast: (g, u, t, a) => g.pulse(u, a, 0x7a9cff) },
-        ability4: { id: 'vortex', name: 'Vortex', short: 'Vortex', description: 'Drags hunters into one spot.', target: 'ground', cooldown: 20, damage: 0, range: 900, radius: 330, duration: 2.5,
+        ability4: { id: 'undertow', name: 'Undertow', short: 'Drag', description: 'Drags hunters into one spot.', target: 'ground', cooldown: 20, damage: 0, range: 900, radius: 330, duration: 2.5,
             cast: (g, u, t, a) => g.vortex(u, t, a) }
     },
     duskreaver: {
-        primary: { id: 'slash', name: 'Scythe Slash', short: 'Slash', description: 'Rapid slashes.', target: 'aim', cooldown: 0.5, damage: 10, range: 66, cast: (g, u, t, a) => g.melee(u, a, 1.0) },
-        ability1: { id: 'warp_blast', name: 'Warp Blast', short: 'Warp', description: 'Teleports and detonates on arrival.', target: 'ground', cooldown: 8, damage: 30, range: 720, radius: 150,
+        primary: { id: 'twin_scythes', name: 'Twin Scythes', short: 'Scythes', description: 'Rapid slashes.', target: 'aim', cooldown: 0.5, damage: 10, range: 66, cast: (g, u, t, a) => g.melee(u, a, 1.0) },
+        ability1: { id: 'blink_rupture', name: 'Blink Rupture', short: 'Blink', description: 'Teleports and detonates on arrival.', target: 'ground', cooldown: 8, damage: 30, range: 720, radius: 150,
             cast: (g, u, t, a) => g.warp(u, t, a) },
-        ability2: { id: 'abduction', name: 'Abduction', short: 'Abduct', description: 'Snatches a hunter and drags them to you.', target: 'aim', cooldown: 16, damage: 14, range: 800,
+        ability2: { id: 'night_snare', name: 'Night Snare', short: 'Snare', description: 'Snatches a hunter and drags them to you.', target: 'aim', cooldown: 16, damage: 14, range: 800,
             cast: (g, u, t, a) => g.grab(u, t, a, 0xd060ff) },
-        ability3: { id: 'supernova', name: 'Supernova', short: 'Nova', description: 'Damage field and double attack speed.', target: 'self', cooldown: 24, damage: 10, duration: 3, range: 260,
+        ability3: { id: 'umbral_frenzy', name: 'Umbral Frenzy', short: 'Frenzy', description: 'Damage field and double attack speed.', target: 'self', cooldown: 24, damage: 10, duration: 3, range: 260,
             cast: (g, u, t, a) => g.supernova(u, a) },
-        ability4: { id: 'decoy', name: 'Decoy', short: 'Decoy', description: 'Sends out a double while you vanish.', target: 'self', cooldown: 28, duration: 4,
+        ability4: { id: 'false_shadow', name: 'False Shadow', short: 'Shadow', description: 'Sends out a double while you vanish.', target: 'self', cooldown: 28, duration: 4,
             cast: (g, u, t, a) => g.decoy(u, a) }
     },
     cragback: {
-        primary: { id: 'smash', name: 'Heavy Smash', short: 'Smash', description: 'Slow, brutal blows.', target: 'aim', cooldown: 1.1, damage: 18, range: 86, cast: (g, u, t, a) => g.melee(u, a, 1.3) },
-        ability1: { id: 'lava_bomb', name: 'Lava Bomb', short: 'Lava', description: 'Leaves a burning pool.', target: 'ground', cooldown: 12, damage: 24, range: 1000, radius: 130, duration: 4,
+        primary: { id: 'boulder_fists', name: 'Boulder Fists', short: 'Fists', description: 'Slow, brutal blows.', target: 'aim', cooldown: 1.1, damage: 18, range: 86, cast: (g, u, t, a) => g.melee(u, a, 1.3) },
+        ability1: { id: 'magma_spit', name: 'Magma Spit', short: 'Magma', description: 'Leaves a burning pool.', target: 'ground', cooldown: 12, damage: 24, range: 1000, radius: 130, duration: 4,
             cast: (g, u, t, a) => g.lob(u, t, { kind: 'lava', damage: a.power, blast: a.radius, r: 18, color: 0xff5a1a, pool: a.time }) },
-        ability2: { id: 'rock_wall', name: 'Rock Wall', short: 'Wall', description: 'Raises a wall to split the team.', target: 'ground', cooldown: 18, damage: 0, range: 600, duration: 6,
+        ability2: { id: 'upheaval', name: 'Upheaval', short: 'Heave', description: 'Raises a wall to split the team.', target: 'ground', cooldown: 18, damage: 0, range: 600, duration: 6,
             cast: (g, u, t, a) => g.rockWall(u, t, a) },
-        ability3: { id: 'tongue_grab', name: 'Tongue Grab', short: 'Tongue', description: 'Yanks a hunter into reach.', target: 'aim', cooldown: 14, damage: 12, range: 820,
+        ability3: { id: 'barb_lash', name: 'Barbed Lash', short: 'Lash', description: 'Yanks a hunter into reach.', target: 'aim', cooldown: 14, damage: 12, range: 820,
             cast: (g, u, t, a) => g.grab(u, t, a, 0xff7a6a) },
-        ability4: { id: 'roll', name: 'Roll', short: 'Roll', description: 'Curls up and flattens everyone in the way.', target: 'aim', cooldown: 10, damage: 16, range: 1000,
+        ability4: { id: 'landslide', name: 'Landslide', short: 'Slide', description: 'Curls up and flattens everyone in the way.', target: 'aim', cooldown: 10, damage: 16, range: 1000,
             cast: (g, u, t, a) => g.rush(u, t, { kind: 'roll', speed: 640, dist: a.reach, damage: a.power, knock: 340 }) }
     }
 };

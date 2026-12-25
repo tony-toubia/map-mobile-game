@@ -77,7 +77,7 @@ class Game extends EventEmitter {
 
     spawnWildlife() {
         const points = this.map.wildlifeSpawns.slice();
-        for (const id of ['tyrant', 'mammoth', 'sloth']) {
+        for (const id of ['ridgefang', 'tuskhulk', 'fernclaw']) {
             const i = points.findIndex(p => Utils.dist(p, this.map.hunterSpawn) > 1000 && Utils.dist(p, this.map.monsterSpawn) > 900);
             if (i >= 0) { const p = points.splice(i, 1)[0]; this.add(new Wildlife(p.x, p.y, id)); }
         }
@@ -402,7 +402,7 @@ class Game extends EventEmitter {
         m.armor *= g.armor; m.speed *= g.speed;
         m.perk.damage *= g.damage;
         m.size *= g.size; m.radius *= g.size; m.height *= g.size;
-        for (const a of Object.values(m.abilities)) if (a.target === 'aim' && a.id !== 'bolt' && a.range < 100) a.range *= g.size;
+        for (const a of Object.values(m.abilities)) if (a.target === 'aim' && a.id !== 'arc_lance' && a.range < 100) a.range *= g.size;
         m.points += 3;
         m.play('roar', 1.6);
         this.stats.stage = m.stage;
@@ -548,7 +548,7 @@ class Game extends EventEmitter {
         this.dome = { x: u.x, y: u.y, z: this.map.height(u.x, u.y), radius: a.radius, left: a.time, total: a.time,
             inside: new Set(this.entities.filter(e => e.team !== 'wildlife' && Utils.dist(e, u) < a.radius).map(e => e.id)) };
         this.fx('dome', this.dome);
-        this.notice(caught ? (m.isPlayer ? 'You are trapped in the arena' : 'Monster trapped in the arena') : 'Mobile Arena deployed', caught && !m.isPlayer ? 'good' : 'warn');
+        this.notice(caught ? (m.isPlayer ? 'You are trapped in the dome' : 'Monster trapped in the dome') : 'Lockdown Dome deployed', caught && !m.isPlayer ? 'good' : 'warn');
     }
 
     heal(e, amount, source, quiet) {
@@ -580,7 +580,7 @@ class Game extends EventEmitter {
     zone(z) { this.zones.push({ id: nextEntityId++, t: 0, tick: 0, ...z }); this.fx('zone', this.zones[this.zones.length - 1]); }
 
     orbitalStrike(u, t, a) {
-        this.notice(u.team === this.player.team ? 'Orbital strike inbound' : 'Orbital strike: move!', 'warn');
+        this.notice(u.team === this.player.team ? 'Skyhammer inbound' : 'Skyhammer incoming: move!', 'warn');
         const dmg = a.power;
         this.zone({ kind: 'orbital', x: t.x, y: t.y, z: t.z, radius: a.radius, dur: 2.5, owner: u, end: z => { this.fx('orbitalHit', z); this.blast(z.x, z.y, z.z, z.radius, dmg, u, { color: 0xffb060, knock: 420 }); } });
     }
@@ -608,7 +608,7 @@ class Game extends EventEmitter {
 
     supernova(u, a) {
         const dmg = a.power;
-        u.addBuff({ id: 'supernova', name: 'Supernova', duration: a.time, haste: 2, color: 0xe070ff });
+        u.addBuff({ id: 'umbral_frenzy', name: 'Umbral Frenzy', duration: a.time, haste: 2, color: 0xe070ff });
         this.zone({ kind: 'nova', x: u.x, y: u.y, z: u.z, radius: a.reach, dur: a.time, follow: u, owner: u, every: 0.5, run: z => {
             for (const h of this.aliveHunters) if (Utils.dist(h, z) < z.radius) this.dealDamage(h, dmg, u, {});
         } });
