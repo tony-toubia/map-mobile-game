@@ -451,7 +451,7 @@ const Animate = {
         L(['armL', 'foreL'], 1, 0); L(['armR', 'foreR'], 1, Math.PI * (1 - g)); L(['legL', 'shinL'], 1, Math.PI); L(['legR', 'shinR'], 1, Math.PI * g);
         this.lift(rig, Math.abs(Math.sin(p)) * H * 0.07 * mv - (st.sneak ? H * 0.12 : 0));
         S('hips', Math.sin(p) * 0.07 * mv * (1 + g), 0, Math.sin(p) * 0.03 * mv); S('spine', b * 0.012); S('chest', -Math.sin(p) * 0.09 * mv * (1 + g) + b * 0.015);
-        const graze = rig.wild && mv < 0.05 && !st.alert ? Utils.smoothstep(-0.2, 0.3, Math.sin(st.time * 0.35 + rig.seed)) : 0;
+        const graze = rig.wild && mv < 0.05 && !st.alert ? Utils.smoothstep(-0.2, 0.3, Math.sin(st.time * 0.35 + rig.seed)) * (rig.id === 'tuskhulk' ? 0.35 : 1) : 0;     // long tusks keep the head up
         S('neck', graze * 0.75 - 0.15 * mv + (st.feeding ? 0.5 : 0), Math.sin(st.time * 0.6 + rig.seed) * 0.12); S('head', graze * 0.45 + b * 0.05 + (st.feeding ? 0.3 + Math.sin(st.time * 9) * 0.15 : 0)); S('jaw', 0.08 + (st.feeding ? 0.3 + Math.sin(st.time * 16) * 0.2 : 0));
         S('tail1', 0, Math.sin(st.time * 2.2 + rig.seed) * 0.25); S('tail2', 0, Math.sin(st.time * 2.2 + rig.seed - 0.8) * 0.4);
         if (st.action === 'attack') { const w = Utils.smoothstep(0, 0.35, st.t) * (1 - Utils.smoothstep(0.35, 0.6, st.t)), h = Utils.smoothstep(0.35, 0.55, st.t) * (1 - Utils.smoothstep(0.75, 1, st.t)); const n = rig.swing % 2 ? 'L' : 'R', x = n === 'L' ? 1 : -1; if (rig.heavy) { S('hips', -0.42 * w + 0.15 * h); S('arm' + n, -2.0 * w - 0.9 * h, -x * 0.6 * h, x * 0.5 * w); S('fore' + n, -0.9 * w); S('chest', -0.1 * w + 0.2 * h, -x * 0.35 * h); S('jaw', 0.5); } else { S('neck', -0.5 * w + 0.5 * h); S('head', -0.3 * w + 0.4 * h); S('hips', -0.15 * w); } }

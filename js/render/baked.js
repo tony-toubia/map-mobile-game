@@ -5,7 +5,7 @@
  * skeleton in models.js, and uses the same bone names. If a file is missing or
  * blocked, the generated model from models.js is used instead.
  */
-const BAKED_IDS = ['cindermaw', 'stormveil', 'duskreaver', 'cragback', 'assault', 'trapper', 'medic', 'support'];
+const BAKED_IDS = ['cindermaw', 'stormveil', 'duskreaver', 'cragback', 'assault', 'trapper', 'medic', 'support', 'small', 'medium', 'large', 'ridgefang', 'tuskhulk', 'fernclaw'];
 
 class BakedModel {
     constructor(gltf) {
