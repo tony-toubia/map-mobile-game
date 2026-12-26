@@ -189,17 +189,33 @@ class Sculpt {
     }
 }
 
+/** Shared by the generated and the textured creature materials. */
+const CREATURE_FADE = `
+                float ds = dt2.b;
+                if (uDissolve > 0.0 && ds < uDissolve * 0.9) discard;
+                // Dissolve whatever stands right in front of the lens.
+                float veil = max(uCloak, 1.0 - smoothstep(uNear * 0.55, uNear, length(vViewPosition)));
+                if (veil > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < veil) discard;`;
+const CREATURE_GLOW = `
+                float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+                totalEmissiveRadiance += uGlow * gl * uGlowPower * (2.2 + 0.7 * sin(uTime * 2.2 + vRest.y * 3.0));
+                totalEmissiveRadiance += (vec3(0.16, 0.24, 0.30) + uGlow * 0.10) * rim * uRim;
+                totalEmissiveRadiance += uFlashColor * uFlash * (0.25 + rim);
+                totalEmissiveRadiance += uGlow * uCloak * rim * 0.8;
+                if (uDissolve > 0.0) totalEmissiveRadiance += uGlow * 5.0 * (1.0 - smoothstep(uDissolve * 0.9, uDissolve * 0.9 + 0.07, ds));`;
+
 /**
  * Hide / armour material. Per-entity uniforms: glow colour and strength, hit
  * flash, cloak amount, and a dissolve used for deaths and the cocoon.
  */
-function creatureMaterial({ glow = 0xff5522, rough = 0.62, metal = 0.05, bump = 0.05, detail = 1.4, skinned = true, scales = 0.5 } = {}) {
+function creatureMaterial({ glow = 0xff5522, rough = 0.62, metal = 0.05, bump = 0.05, detail = 1.4, skinned = true, scales = 0.5, maps = null } = {}) {
     const u = {
         uGlow: { value: new THREE.Color(glow) }, uGlowPower: { value: 1 }, uFlash: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) },
         uCloak: { value: 0 }, uDissolve: { value: 0 }, uRim: { value: 0.5 }, uBump: { value: bump }, uDetail: { value: detail }, uScales: { value: scales }, uNear: { value: 0 }
     };
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
+    const m = new THREE.MeshStandardMaterial({ vertexColors: !maps, roughness: rough, metalness: metal });
     m.userData.u = u;
+    if (maps) return texturedCreature(m, u, maps);
     return patch(m, 'creature' + skinned, {
         uniforms: u,
         vertexHead: 'attribute float aGlow, aMat; varying float vGlow, vMat; varying vec3 vRest, vRestN, vAxX, vAxZ;',
@@ -225,11 +241,7 @@ function creatureMaterial({ glow = 0xff5522, rough = 0.62, metal = 0.05, bump = 
                 diffuseColor.rgb += 0.10 * vMat * smoothstep(0.62, 0.8, dt.b * 0.6 + dt2.g * 0.4);
                 float gl = vGlow * (1.0 - smoothstep(0.06, 0.34, dt.a + (dt2.g - 0.5) * 0.4));
                 gl = mix(gl, vGlow, smoothstep(0.75, 1.0, vGlow));
-                float ds = dt2.b;
-                if (uDissolve > 0.0 && ds < uDissolve * 0.9) discard;
-                // Dissolve whatever stands right in front of the lens.
-                float veil = max(uCloak, 1.0 - smoothstep(uNear * 0.55, uNear, length(vViewPosition)));
-                if (veil > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < veil) discard;`,
+                ${CREATURE_FADE}`,
             roughnessmap_fragment: 'roughnessFactor = clamp(mix(roughnessFactor, 0.38, vMat) + (dt.g - 0.5) * 0.4, 0.12, 1.0);',
             metalnessmap_fragment: 'metalnessFactor = mix(metalnessFactor, 0.45, vMat);',
             normal_fragment_maps: `
@@ -237,12 +249,36 @@ function creatureMaterial({ glow = 0xff5522, rough = 0.62, metal = 0.05, bump = 
                 vec3 slope = triplanarSlope(uGrad, vRest * uDetail, vRestN, vec2(uScales, 0.8) * soft);
                 normal = normalize(normal - (vAxX * slope.x + cross(vAxZ, vAxX) * slope.y + vAxZ * slope.z) * uBump * 22.0);`,
             emissivemap_fragment: `
-                float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-                totalEmissiveRadiance += uGlow * gl * uGlowPower * (2.2 + 0.7 * sin(uTime * 2.2 + vRest.y * 3.0));
-                totalEmissiveRadiance += (vec3(0.16, 0.24, 0.30) + uGlow * 0.10) * rim * uRim;
-                totalEmissiveRadiance += uFlashColor * uFlash * (0.25 + rim);
-                totalEmissiveRadiance += uGlow * uCloak * rim * 0.8;
-                if (uDissolve > 0.0) totalEmissiveRadiance += uGlow * 5.0 * (1.0 - smoothstep(uDissolve * 0.9, uDissolve * 0.9 + 0.07, ds));`
+                ${CREATURE_GLOW}`
+        }
+    });
+}
+
+/**
+ * The same creature look for models with baked textures (see baked.js):
+ * colour and normals come from maps; orm packs occlusion, roughness and glow.
+ */
+function texturedCreature(m, u, maps) {
+    m.map = maps.map; m.normalMap = maps.normal; m.metalness = 0.04;
+    u.uOrm = { value: maps.orm };
+    return patch(m, 'creatureTextured', {
+        uniforms: u,
+        vertexHead: 'varying vec3 vRest, vRestN;',
+        vertex: { begin_vertex: 'vRest = position; vRestN = normal;' },
+        fragmentHead: `varying vec3 vRest, vRestN; uniform sampler2D uOrm;
+            uniform vec3 uGlow; uniform float uGlowPower, uFlash, uCloak, uDissolve, uRim, uNear; uniform vec3 uFlashColor;
+            ${TRIPLANAR}`,
+        fragment: {
+            color_fragment: `
+                vec4 dt2 = triplanar(uNoise, vRest * 0.3 + 0.37, vRestN);
+                vec3 orm = texture2D(uOrm, vMapUv).rgb;
+                float gl = orm.b;
+                ${CREATURE_FADE}`,
+            roughnessmap_fragment: 'roughnessFactor = clamp(orm.g, 0.12, 1.0);',
+            normal_fragment_maps: 'if (dot(normal, vViewPosition) < -0.2) normal = -normal;',
+            aomap_fragment: 'reflectedLight.indirectDiffuse *= orm.r; reflectedLight.indirectSpecular *= orm.r;',
+            emissivemap_fragment: `
+                ${CREATURE_GLOW}`
         }
     });
 }
