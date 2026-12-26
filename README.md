@@ -1,6 +1,6 @@
 # Primal Hunt
 
-A third-person hunt for one player: four hunters against one monster that keeps evolving. Play either side; the AI plays everyone else. It runs in the browser on phones and desktops, with no build step. The hunters and monsters are Blender models; wildlife, terrain, effects and sound are generated in code.
+A third-person hunt for one player: four hunters against one monster that keeps evolving. Play either side; the AI plays everyone else. It runs in the browser on phones and desktops, with no build step. The hunters, monsters and wildlife are Blender models; terrain, plants, effects and sound are generated in code.
 
 ## Play
 
@@ -43,7 +43,7 @@ Hold an area ability to preview where it lands, and release to use it.
 | `js/game.js` | Match simulation. No DOM or rendering; announces everything through events |
 | `js/ai.js`, `js/map.js`, `js/abilities.js`, `js/characters.js` | AI, seeded terrain, ability and character data |
 | `js/render/sculpt.js` | Blends soft shapes into skinned creature meshes |
-| `js/render/models.js` | Hunters, wildlife, fallback monsters, and all procedural animation |
+| `js/render/models.js` | Procedural animation, and simpler generated characters used when a model file cannot load |
 | `js/render/baked.js` | Loads the Blender characters from `models/*.glb` |
 | `js/render/world.js` | Terrain, sky, water, forest, grass |
 | `js/render/fx.js`, `js/render/post.js` | Particles and effects; bloom, light shafts, grading |
@@ -52,16 +52,17 @@ Hold an area ability to preview where it lands, and release to use it.
 
 ## Character models
 
-`models/*.glb` are built by scripts in `tools/blender/`: each body is sculpted from muscles, hunters get armour and weapons as separate hard parts, and the detail is baked into colour, normal and surface maps. Characters have 18,000 to 30,000 triangles. Full builds need about 9 GB of memory, so run one at a time.
+`models/*.glb` are built by scripts in `tools/blender/`: each body is sculpted from muscles, hunters get armour and weapons as separate hard parts, and the detail is baked into colour, normal and surface maps. Hunters and monsters have 18,000 to 30,000 triangles, animals 3,500 to 12,300. Full builds need about 9 GB of memory, so run one at a time.
 
 ```bash
 pip install bpy scipy scikit-image        # Blender 5 as a Python module
 python tools/blender/build_monsters.py                     # all four, several minutes
 python tools/blender/build_hunters.py                      # the four hunters
+python tools/blender/build_wildlife.py                     # the six animals
 DRAFT=1 python tools/blender/build_monsters.py cragback    # quick, rough version
 ```
 
-To use a hand-made model instead, replace the `.glb`. It needs one skinned mesh, the bone names and rest positions listed in `build_monsters.py` or `build_hunters.py`, a base colour map, a normal map, and one packed map (red occlusion, green roughness, blue glow) in the roughness and metallic slots.
+To use a hand-made model instead, replace the `.glb`. It needs one skinned mesh, the bone names and rest positions listed in the matching build script, a base colour map, a normal map, and one packed map (red occlusion, green roughness, blue glow) in the roughness and metallic slots.
 
 ## Tools
 
