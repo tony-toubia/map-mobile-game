@@ -72,13 +72,15 @@ class View {
     async load(game, progress) {
         this.unload();
         this.game = game; this.map = game.map;
+        // Another load or an unload replaces this.game. The older load must then stop, not finish on the new match.
+        const stale = () => this.game !== game;
         const tick = (p, text) => { progress(p, text); return new Promise(r => setTimeout(r, 16)); };
-        await tick(0.05, 'Surveying the terrain');
+        await tick(0.05, 'Surveying the terrain'); if (stale()) return;
         this.scene.fog.far = this.q.far;
         this.world = new World(this.scene, game.map, this.q);
         const ids = [...new Set([...game.entities.map(e => e.typeId)])];
-        for (let i = 0; i < ids.length; i++) { await tick(0.35 + 0.4 * (i / ids.length), i < 4 ? 'Suiting up the hunters' : 'Tracking wildlife'); Models.get(ids[i]); }
-        await tick(0.78, 'Waking the monster');
+        for (let i = 0; i < ids.length; i++) { await tick(0.35 + 0.4 * (i / ids.length), i < 4 ? 'Suiting up the hunters' : 'Tracking wildlife'); if (stale()) return; await Models.load(ids[i]); if (stale()) return; }
+        await tick(0.78, 'Waking the monster'); if (stale()) return;
         this.fx = new Effects(this.scene, game.map, this.q); this.fx.camera = this.camera; this.fx.group.children.length;
         this.fx.ord.boulder = [this.world.rockGeo[1], this.world.rockMaterial];
         for (const e of game.entities) this.rigFor(e);
@@ -88,7 +90,7 @@ class View {
         this.mode = 'game'; this.hurt = 0;
         game.on('fx', e => { this.fx.handle(e, this); this.react(e); });
         game.on('damage', e => { const r = this.rigs.get(e.target.id); if (r && !e.dot) r.u.uFlash.value = Math.max(r.u.uFlash.value, e.target.kind === 'monster' ? 0.22 : 0.5); if (e.target === game.player && !e.dot) this.hurt = Math.min(1, this.hurt + e.amount / 45); if (!e.dot) this.bleed(e); });
-        await tick(0.88, 'Compiling shaders');
+        await tick(0.88, 'Compiling shaders'); if (stale()) return;
         this.updateScene(0.016); this.renderer.compile(this.scene, this.camera); this.render(0);
         await tick(1, 'Good hunting');
     }
@@ -327,8 +329,11 @@ class Showcase {
         const disc = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.06, 0.1, 64), new THREE.MeshStandardMaterial({ color: 0x1b242a, roughness: 0.45, metalness: 0.4 })); disc.position.y = -0.05; disc.receiveShadow = true; this.disc = disc; this.scene.add(disc);
         this.ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.012, 8, 96).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff })); this.scene.add(this.ring);
     }
-    show(id) {
-        if (this.id === id) return;
+    async show(id) {
+        if (this.want === id) return;
+        this.want = id;
+        await Models.load(id);
+        if (this.want !== id) return;                 // another character was picked meanwhile
         if (this.rig) { this.scene.remove(this.rig.root); this.rig.dispose(); }
         this.id = id; const rig = (this.rig = createRig(id)), hunter = id in HunterClasses, data = HunterClasses[id] || MonsterTypes[id];
         this.scene.add(rig.root); this.size = hunter ? 2 : id === 'cragback' ? 4.9 : 4.7; this.t = 0;
@@ -346,5 +351,5 @@ class Showcase {
         this.camera.position.set(0, s * 0.62, d); this.camera.lookAt(0, s * 0.46, 0); this.camera.updateProjectionMatrix();
         this.renderer.render(this.scene, this.camera);
     }
-    dispose() { if (this.rig) this.rig.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
+    dispose() { this.want = null; if (this.rig) this.rig.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
 }

@@ -479,7 +479,7 @@ const MATERIALS = {
 /** A posed, animated copy of a model. */
 function createRig(id, hunterColor) {
     const hunter = id in HunterClasses, model = Models.get(id);
-    const mat = creatureMaterial(hunter ? { glow: hunterColor || HunterClasses[id].color, rough: 0.72, metal: 0.1, bump: 0.012, detail: 3.2, scales: 0.12 } : MATERIALS[id]);
+    const mat = creatureMaterial(model.maps ? { glow: MATERIALS[id].glow, maps: model.maps } : hunter ? { glow: hunterColor || HunterClasses[id].color, rough: 0.72, metal: 0.1, bump: 0.012, detail: 3.2, scales: 0.12 } : MATERIALS[id]);
     const { mesh, bones } = model.instance(mat), root = new THREE.Group();
     root.add(mesh);
     const rig = {

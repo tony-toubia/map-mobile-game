@@ -1,6 +1,6 @@
 # Primal Hunt
 
-A third-person hunt for one player: four hunters against one monster that keeps evolving. Play either side; the AI plays everyone else. It runs in the browser on phones and desktops, with no build step and no asset files: every model, texture and sound is generated in code.
+A third-person hunt for one player: four hunters against one monster that keeps evolving. Play either side; the AI plays everyone else. It runs in the browser on phones and desktops, with no build step. The four monsters are Blender models; everything else, including hunters, wildlife, terrain and sound, is generated in code.
 
 ## Play
 
@@ -11,7 +11,7 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-Opening `index.html` directly from disk also works in most browsers. To play on a phone, open `http://<your computer's IP>:8000` on the same Wi-Fi. WebGL 2 is required.
+Opening `index.html` directly from disk also works in most browsers, but they block model files there, so the monsters fall back to simpler generated versions. To play on a phone, open `http://<your computer's IP>:8000` on the same Wi-Fi. WebGL 2 is required.
 
 ## Controls
 
@@ -43,11 +43,24 @@ Hold an area ability to preview where it lands, and release to use it.
 | `js/game.js` | Match simulation. No DOM or rendering; announces everything through events |
 | `js/ai.js`, `js/map.js`, `js/abilities.js`, `js/characters.js` | AI, seeded terrain, ability and character data |
 | `js/render/sculpt.js` | Blends soft shapes into skinned creature meshes |
-| `js/render/models.js` | Hunters, monsters, wildlife, and their procedural animation |
+| `js/render/models.js` | Hunters, wildlife, fallback monsters, and all procedural animation |
+| `js/render/baked.js` | Loads the Blender monsters from `models/*.glb` |
 | `js/render/world.js` | Terrain, sky, water, forest, grass |
 | `js/render/fx.js`, `js/render/post.js` | Particles and effects; bloom, light shafts, grading |
 | `js/render/view.js` | Camera, quality levels, simulation-to-scene sync |
 | `js/input.js`, `js/ui.js`, `js/audio.js`, `js/main.js` | Controls, HUD and menus, synthesised sound, app loop |
+
+## Monster models
+
+`models/*.glb` are built by scripts in `tools/blender/`: each monster is sculpted from muscles, reduced to 18,000 to 30,000 triangles, and its detail is baked into colour, normal and surface maps.
+
+```bash
+pip install bpy scipy scikit-image        # Blender 5 as a Python module
+python tools/blender/build_monsters.py                     # all four, several minutes
+DRAFT=1 python tools/blender/build_monsters.py cragback    # quick, rough version
+```
+
+To use a hand-made model instead, replace the `.glb`. It needs one skinned mesh, the bone names and rest positions listed in `build_monsters.py`, a base colour map, a normal map, and one packed map (red occlusion, green roughness, blue glow) in the roughness and metallic slots.
 
 ## Tools
 
