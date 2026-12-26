@@ -37,7 +37,7 @@ class View {
 
     setQuality(name) {
         if (this.qualityName === name) return;
-        this.qualityName = name; this.q = QUALITY[name];
+        this.qualityName = name; this.q = QUALITY[name]; Models.small = name === 'low';
         if (this.renderer) { this.renderer.dispose(); const c = this.canvas.cloneNode(); this.canvas.replaceWith(c); this.canvas = c; }
         const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.q.post, powerPreference: 'high-performance' });
         r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -79,6 +79,7 @@ class View {
         this.scene.fog.far = this.q.far;
         this.world = new World(this.scene, game.map, this.q);
         const ids = [...new Set([...game.entities.map(e => e.typeId)])];
+        ids.forEach(id => Models.load(id));                // start every download at once, then wait for each below
         for (let i = 0; i < ids.length; i++) { await tick(0.35 + 0.4 * (i / ids.length), i < 4 ? 'Suiting up the hunters' : 'Tracking wildlife'); if (stale()) return; await Models.load(ids[i]); if (stale()) return; }
         await tick(0.78, 'Waking the monster'); if (stale()) return;
         this.fx = new Effects(this.scene, game.map, this.q); this.fx.camera = this.camera; this.fx.group.children.length;

@@ -7,6 +7,7 @@ wings), and a `skin` function that adds surface detail to the dense sculpt.
 import os
 import bpy
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 from skimage.measure import label, marching_cubes
 
 DRAFT = bool(os.environ.get('DRAFT'))      # quick, rough builds while designing
@@ -193,11 +194,13 @@ def modifier(o, kind, **kw):
 # ------------------------------------------------------------------ creature
 
 class Creature:
-    def __init__(self, name, bones, voxel=0.022, body_tris=15000, blend=0.1, follow=1.0, cage=None):
+    def __init__(self, name, bones, voxel=0.022, body_tris=15000, blend=0.1, follow=1.0, cage=None, parts_cage=0.03, sharp=34, joint=22, mirrored=True):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.name, self.bones, self.voxel, self.body_tris, self.blend = name, bones, voxel, body_tris, blend
         self.order = list(bones)
         self.follow, self.cage = follow, cage or voxel * 2.4     # how closely the reduced mesh tracks fine relief
+        self.parts_cage, self.mirrored = parts_cage, mirrored
+        self.sharp, self.joint = sharp, joint                    # falloff of colour between muscles, and of skin weights
         self.shapes, self.parts = [], []
 
     # ---- authoring
@@ -352,7 +355,7 @@ class Creature:
                 carve = np.maximum(carve, w)
                 w = w * 3
             else:
-                w = np.exp(-np.maximum(d, 0) * 34)
+                w = np.exp(-np.maximum(d, 0) * self.sharp)
                 ab = s['b'] - s['a']
                 L = np.linalg.norm(ab)
                 near = d < best
@@ -383,7 +386,7 @@ class Creature:
             near = np.minimum(raw, near)
         ok = np.array([[self.related(a, b) for b in range(len(self.order))] for a in range(len(self.order))])
         for s, d in ds:
-            w = np.exp(-2 * d * 22 / max(0.25, max(s['ra'], s['rb']) * 1.6))
+            w = np.exp(-2 * d * self.joint / max(0.25, max(s['ra'], s['rb']) * 1.6))
             W[:, s['bone']] = np.maximum(W[:, s['bone']], np.where(ok[own, s['bone']], w, 0))
         cut4 = np.sort(W, 1)[:, -4][:, None]
         W = np.where(W >= cut4, W, 0)
@@ -411,7 +414,7 @@ class Creature:
         pl, nl = coords(low), normals(low)
         dl, *_ = skin(pl, nl, self.attributes(pl))
         set_coords(low, pl + nl * (dl * self.follow)[:, None])
-        modifier(low, 'DECIMATE', ratio=min(1, self.body_tris / len(low.data.polygons)), use_symmetry=True, symmetry_axis='X')
+        modifier(low, 'DECIMATE', ratio=min(1, self.body_tris / len(low.data.polygons)), use_symmetry=self.mirrored, symmetry_axis='X')
         print(f'{self.name}: sculpt {len(high.data.vertices)} verts, body {len(low.data.polygons)} tris', flush=True)
 
         W = [self.weights(coords(low))]
@@ -445,7 +448,7 @@ class Creature:
                     g.add([int(j)], float(w[j, i]), 'REPLACE')
 
         self.unwrap(low, plow)
-        maps = self.bake([(high, low, self.cage), (phigh, plow, 0.03)], tex)
+        maps = self.bake([(high, low, self.cage), (phigh, plow, self.parts_cage)], tex)
         only(low, plow)
         bpy.ops.object.join()
         for o in (high, phigh):
@@ -467,7 +470,7 @@ class Creature:
         s.render.engine = 'CYCLES'
         s.cycles.device = 'CPU'
         s.render.bake.use_selected_to_active = True
-        s.render.bake.margin = 10
+        s.render.bake.margin = 0                             # islands are padded once, in export
         s.render.bake.use_cage = True                      # rays leave a smoothed shell, so neighbouring faces agree
         s.view_settings.view_transform = 'Standard'
         world = bpy.data.worlds.new('w')
@@ -503,13 +506,16 @@ class Creature:
                 for a, b, _ in pairs:
                     a.hide_render = a is not hi and key != 'ao'
                     b.hide_render = b is not lo
-                bpy.ops.object.bake(type=kind, use_clear=False, cage_extrusion=cage, max_ray_distance=cage * 3, margin=10)
+                bpy.ops.object.bake(type=kind, use_clear=False, cage_extrusion=cage, max_ray_distance=cage * 3, margin=0)
         for a, b, _ in pairs:
             a.hide_render = b.hide_render = False
         return maps
 
     def export(self, low, maps, out):
         px = {k: np.array(i.pixels[:], np.float32).reshape(SIZE_OF(i), -1, 4) for k, i in maps.items()}
+        # Spread each island's edge outwards so filtering never picks up an empty pixel.
+        i, j = distance_transform_edt(px['nrm'][..., :3].sum(-1) < 1e-4, return_distances=False, return_indices=True)
+        px = {k: a[i, j] for k, a in px.items()}
         ao = np.clip(px['ao'][..., 0], 0, 1)
         col = np.clip(px['col'][..., :3] * (0.42 + 0.58 * ao[..., None]), 0, 1)
         srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.maximum(col, 1e-6) ** (1 / 2.4) - 0.055)
