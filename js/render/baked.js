@@ -5,7 +5,7 @@
  * skeleton in models.js, and uses the same bone names. If a file is missing or
  * blocked, the generated model from models.js is used instead.
  */
-const BAKED_IDS = ['cindermaw', 'stormveil', 'duskreaver', 'cragback'];
+const BAKED_IDS = ['cindermaw', 'stormveil', 'duskreaver', 'cragback', 'assault', 'trapper', 'medic', 'support'];
 
 class BakedModel {
     constructor(gltf) {
@@ -49,12 +49,13 @@ class BakedModel {
 
 /** Decodes textures straight from the file's bytes, which also works where blob: URLs are blocked. */
 const embeddedImages = parser => ({
-    name: 'embedded-images',
+    name: 'EXT_texture_webp',                         // same name as the loader's own handler, so this one replaces it
     loadTexture(index) {
         const def = parser.json.textures[index], source = def.extensions && def.extensions.EXT_texture_webp ? def.extensions.EXT_texture_webp.source : def.source, img = parser.json.images[source];
         if (img.bufferView === undefined) return null;
         return parser.getDependency('bufferView', img.bufferView)
             .then(data => createImageBitmap(new Blob([data], { type: img.mimeType }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
+            .then(b => (Models.small ? createImageBitmap(b, { resizeWidth: b.width >> 1, resizeHeight: b.height >> 1, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) : b))
             .then(bitmap => {
                 const t = new THREE.Texture(bitmap);
                 t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
@@ -82,3 +83,4 @@ Models.load = async function (id) {
     return this.pending[id];
 };
 Models.path = 'models/';
+Models.small = false;          // half-size textures, set on the low graphics setting

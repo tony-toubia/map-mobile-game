@@ -215,7 +215,7 @@ function creatureMaterial({ glow = 0xff5522, rough = 0.62, metal = 0.05, bump = 
     };
     const m = new THREE.MeshStandardMaterial({ vertexColors: !maps, roughness: rough, metalness: metal });
     m.userData.u = u;
-    if (maps) return texturedCreature(m, u, maps);
+    if (maps) return texturedCreature(m, u, maps, metal);
     return patch(m, 'creature' + skinned, {
         uniforms: u,
         vertexHead: 'attribute float aGlow, aMat; varying float vGlow, vMat; varying vec3 vRest, vRestN, vAxX, vAxZ;',
@@ -258,23 +258,25 @@ function creatureMaterial({ glow = 0xff5522, rough = 0.62, metal = 0.05, bump = 
  * The same creature look for models with baked textures (see baked.js):
  * colour and normals come from maps; orm packs occlusion, roughness and glow.
  */
-function texturedCreature(m, u, maps) {
+function texturedCreature(m, u, maps, metal) {
     m.map = maps.map; m.normalMap = maps.normal; m.metalness = 0.04;
+    u.uMetal = { value: metal };
     u.uOrm = { value: maps.orm };
     return patch(m, 'creatureTextured', {
         uniforms: u,
         vertexHead: 'varying vec3 vRest, vRestN;',
         vertex: { begin_vertex: 'vRest = position; vRestN = normal;' },
-        fragmentHead: `varying vec3 vRest, vRestN; uniform sampler2D uOrm;
+        fragmentHead: `varying vec3 vRest, vRestN; uniform sampler2D uOrm; uniform float uMetal;
             uniform vec3 uGlow; uniform float uGlowPower, uFlash, uCloak, uDissolve, uRim, uNear; uniform vec3 uFlashColor;
             ${TRIPLANAR}`,
         fragment: {
             color_fragment: `
                 vec4 dt2 = triplanar(uNoise, vRest * 0.3 + 0.37, vRestN);
                 vec3 orm = texture2D(uOrm, vMapUv).rgb;
-                float gl = orm.b;
+                float gl = max(0.0, orm.b - 0.1) / 0.9;           // image compression leaves faint noise in the mask
                 ${CREATURE_FADE}`,
             roughnessmap_fragment: 'roughnessFactor = clamp(orm.g, 0.12, 1.0);',
+            metalnessmap_fragment: 'metalnessFactor += uMetal * (1.0 - smoothstep(0.34, 0.5, orm.g)) * (1.0 - orm.b);',     // on armour, smooth means bare metal
             normal_fragment_maps: 'if (dot(normal, vViewPosition) < -0.2) normal = -normal;',
             aomap_fragment: 'reflectedLight.indirectDiffuse *= orm.r; reflectedLight.indirectSpecular *= orm.r;',
             emissivemap_fragment: `

@@ -479,7 +479,7 @@ const MATERIALS = {
 /** A posed, animated copy of a model. */
 function createRig(id, hunterColor) {
     const hunter = id in HunterClasses, model = Models.get(id);
-    const mat = creatureMaterial(model.maps ? { glow: MATERIALS[id].glow, maps: model.maps } : hunter ? { glow: hunterColor || HunterClasses[id].color, rough: 0.72, metal: 0.1, bump: 0.012, detail: 3.2, scales: 0.12 } : MATERIALS[id]);
+    const mat = creatureMaterial(model.maps ? { glow: hunter ? hunterColor || HunterClasses[id].color : MATERIALS[id].glow, metal: hunter ? 0.55 : 0, maps: model.maps } : hunter ? { glow: hunterColor || HunterClasses[id].color, rough: 0.72, metal: 0.1, bump: 0.012, detail: 3.2, scales: 0.12 } : MATERIALS[id]);
     const { mesh, bones } = model.instance(mat), root = new THREE.Group();
     root.add(mesh);
     const rig = {
@@ -488,6 +488,6 @@ function createRig(id, hunterColor) {
         stepEvent(s, mv) { if (mv > 0.15 && this.onStep && (s > 0) !== (this.lastS > 0)) this.onStep(s > 0 ? 1 : -1, mv); this.lastS = s; },
         dispose() { mat.dispose(); mesh.skeleton.dispose(); }
     };
-    if (hunter) rig.u.uRim.value = 0.9;
+    if (hunter) rig.u.uRim.value = model.maps ? 0.55 : 0.9;
     return rig;
 }
